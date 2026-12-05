@@ -745,7 +745,7 @@ function actualizarModeloUI() {
     o.disabled = !m.tipo || m.tipo === 's';
     o.textContent = m.grande || LAY.movil ? i18n.t('otro orbital ▸') : '▸';
     o.style.padding = m.grande || LAY.movil ? '0 10px' : '';
-    [$('mod-zona'), o, z, $('mod-ver')].forEach(e => { e.style.zIndex = m.grande ? 6 : ''; });
+    [$('mod-zona'), o, z, $('mod-ver')].forEach(e => { if (e) e.style.zIndex = m.grande ? 6 : ''; });
     marcar('[data-modver]', x => x.dataset.modver === m.ver);
     $('mod-velo').style.zIndex = m.grande ? 5 : '';
 }
