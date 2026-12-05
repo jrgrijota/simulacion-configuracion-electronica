@@ -322,6 +322,11 @@ function radiosDe(n, l) {
     const q = (u) => { let lo = 0, hi = N; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P_[m] < u * ac) lo = m; else hi = m; } return hi / N; };
     const r98 = q(0.98);
     RADIAL[k] = (u) => Math.min(1, q(u * 0.995) / r98 * 0.94);     // el 98 % de las veces, dentro del 94 % del círculo
+    // R² en las mismas unidades (radio de 0 a 1), para la superficie del 90 %
+    const D_ = new Float64Array(401); let dm = 0;
+    for (let j = 0; j <= 400; j++) { const ro = 2 * (j / 400 / 0.94 * r98 * rMax) / n, R_ = Math.pow(ro, l) * Math.exp(-ro / 2) * lag(ro); D_[j] = R_ * R_; dm = Math.max(dm, D_[j]); }
+    for (let j = 0; j <= 400; j++) D_[j] /= dm;
+    RADIAL[k].dens = (rs) => { const x = Math.min(399.999, Math.max(0, rs * 400)), j = Math.floor(x); return D_[j] + (D_[j + 1] - D_[j]) * (x - j); };
     return RADIAL[k];
 }
 // Posiciones donde puede aparecer el electrón del orbital i de un subnivel, sorteadas con |ψ|²
@@ -338,9 +343,39 @@ function nube3D(sb, i) {
         const r = rad(R_());
         pts.push([d[0] * r, d[1] * r, d[2] * r, r]);
     }
+    pts.mx = mx;
     NUBES[k] = pts;
     return pts;
 }
+// «Modelo»: la superficie que encierra la zona donde el electrón está el 90 % de las veces
+// (la que se dibuja en los libros). Es la superficie de igual densidad |ψ|² = c, con c elegido
+// para que el 90 % de los destellos caiga dentro: por eso coincide con la nube.
+const SUPERF = {};
+function superficie3D(sb, i) {
+    const k = sb + '_' + i;
+    if (SUPERF[k]) return SUPERF[k];
+    const tipo = sb[1], pozo = nube3D(sb, i), fn = ORBITALES[tipo][i][1], dR = radiosDe(nDe(sb), L_DE[tipo]).dens, mx = pozo.mx;
+    const dens = (x, y, z) => { const r = Math.hypot(x, y, z); if (r < 1e-6 || r > 1) return 0; const a = fn(x / r, y / r, z / r) / mx; return dR(r) * a * a; };
+    const vals = pozo.map(p => dens(p[0], p[1], p[2])).sort((a, b) => a - b), c = vals[Math.floor(vals.length * 0.1)];
+    // Cruces de la superficie con las aristas de una rejilla cúbica: cubre por igual todas las caras
+    const G = 56, h = 2 / G, n1 = G + 1, V = new Float32Array(n1 * n1 * n1), pts = [], e = 0.012;
+    const co = (i) => -1 + i * h;
+    for (let a = 0; a < n1; a++) for (let b = 0; b < n1; b++) for (let d = 0; d < n1; d++) V[(a * n1 + b) * n1 + d] = dens(co(a), co(b), co(d)) - c;
+    const cruce = (x0, y0, z0, x1, y1, z1, f0, f1) => {
+        const t = f0 / (f0 - f1), x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t, z = z0 + (z1 - z0) * t;
+        const nx = dens(x - e, y, z) - dens(x + e, y, z), ny = dens(x, y - e, z) - dens(x, y + e, z), nz = dens(x, y, z - e) - dens(x, y, z + e), nn = Math.hypot(nx, ny, nz) || 1;
+        pts.push([x, y, z, nx / nn, ny / nn, nz / nn, 1]);
+    };
+    for (let a = 0; a < n1; a++) for (let b = 0; b < n1; b++) for (let d = 0; d < n1; d++) {
+        const f0 = V[(a * n1 + b) * n1 + d], x = co(a), y = co(b), z = co(d);
+        if (a < G) { const f1 = V[((a + 1) * n1 + b) * n1 + d]; if ((f0 < 0) !== (f1 < 0)) cruce(x, y, z, x + h, y, z, f0, f1); }
+        if (b < G) { const f1 = V[(a * n1 + b + 1) * n1 + d]; if ((f0 < 0) !== (f1 < 0)) cruce(x, y, z, x, y + h, z, f0, f1); }
+        if (d < G) { const f1 = V[(a * n1 + b) * n1 + d + 1]; if ((f0 < 0) !== (f1 < 0)) cruce(x, y, z, x, y, z + h, f0, f1); }
+    }
+    SUPERF[k] = pts;
+    return pts;
+}
+let LIENZO_SUP = null;
 // o = { yaw, pitch, cual (−1: todos los del subnivel), grande }
 function dibujarModelo(cx, cy, r, sb, o = {}) {
     const tipo = sb ? sb[1] : null, ctx = cx2(), tm = (typeof millis === 'function' ? millis() : 0) / 1000;
@@ -363,7 +398,8 @@ function dibujarModelo(cx, cy, r, sb, o = {}) {
         const lista = ORBITALES[tipo], cuales = o.cual == null || o.cual < 0 ? lista.map((_, i) => i) : [Math.min(o.cual, lista.length - 1)];
         // Cada punto es un destello: el electrón aparece ahí, se apaga y aparece en otro sitio.
         // No hay puntos fijos ni trayectoria: cada destello se sortea de nuevo con la probabilidad del orbital.
-        const n = Math.round((o.grande ? 2400 : 1100) / cuales.length), VIDA = 2.6, P_ = [];
+        const ver = o.ver || 'real';
+        const n = ver === 'modelo' ? 0 : Math.round((o.grande ? 2400 : 1100) / cuales.length), VIDA = 2.6, P_ = [];
         cuales.forEach((i, c) => {
             const pozo = nube3D(sb, i), col = cuales.length > 1 ? c % 3 : 0;
             for (let j = 0; j < n; j++) {
@@ -398,6 +434,30 @@ function dibujarModelo(cx, cy, r, sb, o = {}) {
         });
         if (!nucleo) pintaNucleo();
         ctx.globalAlpha = a0;
+        if (ver !== 'real') {
+            // la superficie, sombreada; en «Ambos» va translúcida sobre la nube
+            const lado = Math.ceil(2 * r) + 4, esc = ctx.getTransform().a || 1;
+            if (!LIENZO_SUP) LIENZO_SUP = document.createElement('canvas');
+            const L_ = LIENZO_SUP, px = Math.ceil(lado * esc);
+            if (L_.width !== px) { L_.width = L_.height = px; }
+            const g = L_.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, px, px); g.setTransform(esc, 0, 0, esc, px / 2, px / 2);
+            const Q_ = [];
+            cuales.forEach((i, c) => superficie3D(sb, i).forEach(p => {
+                const q = proy(p[0], p[1], p[2], Rm);
+                const nX = p[3] * cy_ - p[4] * sy_, nY = p[3] * sy_ + p[4] * cy_, nd = nY * cp + p[5] * sp, nS = -(p[5] * cp - nY * sp);
+                Q_.push([q[0], q[1], q[2], q[3], cuales.length > 1 ? c % 3 : 0, Math.max(0, -0.42 * nX - 0.5 * nS + 0.76 * nd), p[6]]);
+            }));
+            Q_.sort((a, b) => a[2] - b[2]);
+            const paso = 2 / 56 * Rm;
+            Q_.forEach(p => {
+                const t = TINTES_ORB[p[4]], b = 0.2 + 0.8 * p[5], br = p[5] > 0.93 ? (p[5] - 0.93) * 9 : 0;
+                g.fillStyle = `rgb(${Math.round(Math.min(255, t[0] * b + 255 * br))},${Math.round(Math.min(255, t[1] * b + 255 * br))},${Math.round(Math.min(255, t[2] * b + 255 * br))})`;
+                g.beginPath(); g.arc(p[0], p[1], Math.max(1.4, paso * p[3] * 0.85), 0, 6.2832); g.fill();
+            });
+            ctx.globalAlpha = a0 * (ver === 'ambos' ? 0.38 : 1);
+            ctx.drawImage(L_, -lado / 2, -lado / 2, lado, lado);
+            ctx.globalAlpha = a0;
+        }
         circ_(0, 0, 3.6 * k, { f: CO.nucleo, op: 0.55 });      // el núcleo se adivina a través de la nube
     }));
     circ_(cx, cy, r, { s: INK, sw: o.grande ? 10 : 8 });
@@ -411,13 +471,6 @@ function dibujarModelo(cx, cy, r, sb, o = {}) {
         T(cx, cy - r + fs * 0.36, t, { fs, w: 700, a: 'middle', c: INK });
     }
 }
-function rotuloModelo(cx, y, w, sb, fs = 15.5) {
-    if (sombra()) forma(R(cx - w / 2 + 2, y + 3, w, 48, 16), { f: INK });
-    forma(R(cx - w / 2, y, w, 48, 16), { f: OSC() ? '#0f2c45' : THEME.panelBg, s: OSC() ? CO.cyan : THEME.accent, sw: 1.8 });
-    T(cx, y + 20, sb ? i18n.t('El electrón del {o} aparece', { o: sb }) : i18n.t('El electrón aparece'), { fs, w: 700, a: 'middle', c: THEME.text });
-    T(cx, y + 40, i18n.t('más donde hay más destellos'), { fs, w: 700, a: 'middle', c: THEME.text });
-}
-
 // ═════════ DIAGRAMA DE MOELLER (papel) ═════════
 const FILAS_M = [['1s'], ['2s', '2p'], ['3s', '3p', '3d'], ['4s', '4p', '4d', '4f'], ['5s', '5p', '5d', '5f'], ['6s', '6p', '6d'], ['7s', '7p']];
 const DIAG_M = [['1s'], ['2s'], ['2p', '3s'], ['3p', '4s'], ['3d', '4p', '5s'], ['4d', '5p', '6s'], ['4f', '5d', '6p', '7s'], ['5f', '6d', '7p']];

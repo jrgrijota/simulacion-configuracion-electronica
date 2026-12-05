@@ -74,8 +74,9 @@ function configNeutra(Z) {
 // Configuración de un ion de carga q (q > 0: cationes, q < 0: aniones)
 // Cationes: salen primero los electrones de mayor n (y, a igual n, de mayor l):
 // por eso los metales de transición pierden antes los 4s que los 3d.
-function configIon(Z, q) {
-    const c = configNeutra(Z);
+// deMoeller: parte de la configuración que da el diagrama de Moeller (la de clase), no de la real
+function configIon(Z, q, deMoeller) {
+    const c = deMoeller ? moeller(Z) : configNeutra(Z);
     if (q > 0) {
         for (let k = 0; k < q; k++) {
             const sb = Object.keys(c).filter(s => c[s] > 0).sort((a, b) => nDe(b) - nDe(a) || L_DE[b[1]] - L_DE[a[1]])[0];

@@ -36,7 +36,7 @@ const S = {
     col: null,                      // «Colócalos tú»
     despl: 0,                       // filas que se ha bajado (+) o subido (−) la escalera a mano
     hoverZ: null,
-    mod: { yaw: -0.6, pitch: 0.32, cual: 0, tipo: null, grande: false, quieto: 0, arr: null },   // modelo 3D
+    mod: { ver: 'real', yaw: -0.6, pitch: 0.32, cual: 0, tipo: null, grande: false, quieto: 0, arr: null },   // modelo 3D
     tm: 0,
 };
 
@@ -112,8 +112,8 @@ function colocarMandos() {
 
 // ═════════ ESTADOS Y PASOS ═════════
 // Átomo neutro: la configuración que da el diagrama de Moeller (la que se explica en clase y sitúa
-// al elemento en la tabla); la real de las excepciones se enseña en pequeño en el panel. Iones: la real.
-const cfgDe = (Z, q) => q ? configIon(Z, q) : moeller(Z);
+// al elemento en la tabla); la real de las excepciones se enseña en pequeño en el panel. Los iones parten también de Moeller.
+const cfgDe = (Z, q) => q ? configIon(Z, q, true) : moeller(Z);
 function diffMovs(A, B) {
     const neg = [], pos_ = [];
     ORDEN.forEach(sb => { const d = (B[sb] || 0) - (A[sb] || 0); for (let k = 0; k < Math.abs(d); k++) (d > 0 ? pos_ : neg).push(sb); });
@@ -522,7 +522,7 @@ function mensajeIon(Z, q, c) {
     const iso = noble ? ' ' + i18n.t('Queda como {a} {n}.', { a: 'el', n: nombre(noble) }) : '';
     if (ne === 0) return i18n.t('Sin electrones: el ion H⁺ es solo el núcleo, un protón.');
     if (q > 0) {
-        const n0 = configNeutra(Z), perdidos = ORDEN.filter(sb => (n0[sb] || 0) > (c[sb] || 0));
+        const n0 = moeller(Z), perdidos = ORDEN.filter(sb => (n0[sb] || 0) > (c[sb] || 0));
         const dN = ORDEN.filter(sb => sb[1] === 'd' && (n0[sb] || 0) > 0);
         if (dN.length && perdidos.some(sb => sb[1] === 's')) {
             const s = perdidos.find(sb => sb[1] === 's'), d = dN[dN.length - 1];
@@ -547,6 +547,12 @@ function estadoPanel() {
     if (q) {
         e.tag = (q > 0 ? i18n.t('CATIÓN') : i18n.t('ANIÓN')) + ' ' + SIM[Z - 1] + cargaSup(q);
         e.col = CO.cyan; e.msg = mensajeIon(Z, q, c); e.k = 'ion' + Z + '_' + q;
+        const cr = configIon(Z, q);
+        if (!igualCfg(cr, c)) {              // en pequeño, el ion real cuando no coincide
+            const nr = nucleoNoble(cr), lr = listaCfg(cr);
+            e.linea2 = i18n.t('excepción · ion real: {r}', { r: nr ? ('[' + SIM[nr - 1] + '] ' + cfgCorta(lr.filter(([sb]) => !(sb in configNeutra(nr))))).trim() : cfgCorta(lr) });
+            e.col2 = OSC() ? CO.cam : THEME.change; e.exc = true;
+        }
         return e;
     }
     e.msg = mensajeNeutro(Z); e.k = 'z' + Z + S.vista;
@@ -718,14 +724,14 @@ function dibujarModeloYMoeller() {
 function pintarModelo(sb) {
     const M = geomModelo(), m = S.mod;
     if (m.grande) forma(R(0, 0, CV_W, CV_H, 0), { f: '#06121e', op: 0.72 });
-    dibujarModelo(M.cx, M.cy, M.r, sb, { yaw: m.yaw, pitch: m.pitch, cual: m.cual, grande: m.grande });
-    rotuloModelo(M.cx, M.capY, M.capW, sb, M.fs);
+    dibujarModelo(M.cx, M.cy, M.r, sb, { yaw: m.yaw, pitch: m.pitch, cual: m.cual, grande: m.grande, ver: m.ver });
 }
 function colocarModelo() {
     if (!LAY) return;
     const M = geomModelo();
     colocarSobreLienzo($('mod-zona'), { x: M.cx - M.r, y: M.cy - M.r, w: 2 * M.r }, CV_W, CV_H);
     $('mod-zona').style.height = (100 * 2 * M.r / CV_H) + '%';
+    colocarSobreLienzo($('mod-ver'), { x: M.cx - M.capW / 2, y: M.capY + 4, w: M.capW }, CV_W, CV_H);
     colocarSobreLienzo($('mod-otro'), { x: M.bx[0], y: M.by }, CV_W, CV_H);
     colocarSobreLienzo($('mod-zoom'), { x: M.bx[1], y: M.by }, CV_W, CV_H);
     actualizarModeloUI();
@@ -739,7 +745,8 @@ function actualizarModeloUI() {
     o.disabled = !m.tipo || m.tipo === 's';
     o.textContent = m.grande || LAY.movil ? i18n.t('otro orbital ▸') : '▸';
     o.style.padding = m.grande || LAY.movil ? '0 10px' : '';
-    [$('mod-zona'), o, z].forEach(e => { e.style.zIndex = m.grande ? 6 : ''; });
+    [$('mod-zona'), o, z, $('mod-ver')].forEach(e => { e.style.zIndex = m.grande ? 6 : ''; });
+    marcar('[data-modver]', x => x.dataset.modver === m.ver);
     $('mod-velo').style.zIndex = m.grande ? 5 : '';
 }
 function agrandarModelo(si) { S.mod.grande = si; colocarModelo(); }
@@ -769,6 +776,7 @@ function iniciarModelo() {
         e.preventDefault(); e.stopPropagation();
         m.yaw += d[0]; m.pitch = Math.max(-1.45, Math.min(1.45, m.pitch + d[1])); m.quieto = millis() + 5000;
     });
+    document.querySelectorAll('[data-modver]').forEach(b => b.addEventListener('click', () => { m.ver = b.dataset.modver; actualizarModeloUI(); }));
     $('mod-otro').addEventListener('click', otroOrbital);
     $('mod-zoom').addEventListener('click', () => agrandarModelo(!m.grande));
     $('mod-velo').addEventListener('click', () => agrandarModelo(false));
@@ -1019,7 +1027,7 @@ function iniciarEventos() {
     iniciarPopover('btn-ayuda', 'panel-ayuda');
     document.querySelectorAll('[data-reenvia]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); $(b.dataset.reenvia).click(); }));
     iniciarEnlaceClase({ ruta: 'configuracion-electronica', parametros: parametrosClase, nota: notaClase });
-    ayudaTeclado('panel-ayuda', [i18n.t('← →: elemento anterior o siguiente'), i18n.t('+ y −: ganar o perder un electrón (ion)'), i18n.t('▲ ▼ o la rueda del ratón: subir y bajar por la escalera'), i18n.t('Modelo 3D: arrástralo o usa las flechas para girarlo; doble clic o ⤢ para agrandarlo'), i18n.t('En la tabla: flechas para moverse e Intro para elegir'), i18n.t('En «Colócalos tú»: Tab entre cajas y espacio para cambiar')]);
+    ayudaTeclado('panel-ayuda', [i18n.t('← →: elemento anterior o siguiente'), i18n.t('+ y −: ganar o perder un electrón (ion)'), i18n.t('▲ ▼ o la rueda del ratón: subir y bajar por la escalera'), i18n.t('Orbital en 3D: arrástralo o usa las flechas para girarlo; doble clic o ⤢ para agrandarlo'), i18n.t('En la tabla: flechas para moverse e Intro para elegir'), i18n.t('En «Colócalos tú»: Tab entre cajas y espacio para cambiar')]);
     document.addEventListener('keydown', (e) => {
         if (e.ctrlKey || e.metaKey || e.altKey || focoEscribe(e)) return;
         if (e.target.closest('input, select, textarea, [role="radiogroup"], [role="tablist"], #rejilla')) return;
