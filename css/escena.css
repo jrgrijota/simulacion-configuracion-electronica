@@ -56,6 +56,10 @@ body.theme-light .rejilla .celda:hover, body.theme-marca .rejilla .celda:hover {
     font: 700 calc(var(--u) * var(--l15)) system-ui, sans-serif; cursor: pointer; box-shadow: 0 2px 0 rgba(7, 26, 43, .35); white-space: nowrap;
 }
 .boton-zoom:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.boton-esc { min-width: calc(var(--u) * 36); padding: 0; }
+.boton-zoom:disabled { opacity: .35; cursor: default; }
+.boton-zoom[hidden] { display: none; }
+body:not(.theme-light):not(.theme-contrast) .boton-zoom.boton-esc { background: #123756; color: #e8f3fb; border-color: #4f86b3; }
 body.theme-contrast .boton-zoom { background: #000; color: #fff; border-color: #ffff00; }
 
 /* ── Cómo leer: Piensa y comprueba ── */

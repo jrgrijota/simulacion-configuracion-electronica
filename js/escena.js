@@ -34,6 +34,8 @@ const S = {
     focoTabla: null,
     aviso: null,                    // { txt, t0 }
     col: null,                      // «Colócalos tú»
+    despl: 0,                       // filas que se ha bajado (+) o subido (−) la escalera a mano
+    hoverZ: null,
     tm: 0,
 };
 
@@ -62,8 +64,8 @@ function calcularEscena() {
 }
 function geomEscalera(movil) {
     const co = S.modo === 'coloca', orb = S.vista === 'orb';
-    if (!movil) return { x: 0, y: 0, w: 420, h: 680, top: 74, bot: 520, sep: 548, x0: 104, bw: 36, bh: 40, bg: 5, bwF: 30, paso: 16, fsSub: 24, max: 8, orbitales: orb, coloca: co };
-    return { x: 0, y: 0, w: 370, h: co ? 548 : 512, top: 70, bot: co ? 392 : 360, sep: co ? 412 : 380, x0: co ? 76 : 88, bw: co ? 42 : 30, bh: co ? 44 : 36, bg: co ? 5 : 4, bwF: 26, paso: 14, fsSub: 22, max: co ? 5 : 6, orbitales: orb, coloca: co };
+    if (!movil) return { x: 0, y: 0, w: 420, h: 680, top: 88, bot: 520, sep: 548, x0: 104, bw: 36, bh: 40, bg: 5, bwF: 30, paso: 16, fsSub: 24, max: 8, orbitales: orb, coloca: co };
+    return { x: 0, y: 0, w: 370, h: co ? 582 : 546, top: 84, bot: co ? 426 : 394, sep: co ? 446 : 414, x0: co ? 76 : 88, bw: co ? 42 : 30, bh: co ? 44 : 36, bg: co ? 5 : 4, bwF: 26, paso: 14, fsSub: 22, max: co ? 5 : 6, orbitales: orb, coloca: co };
 }
 function geomTabla(movil, y) {
     if (!movil) return { x: 436, y: 0, w: 894, h: 420, cx0: 46, cw: 43, cg: 3, rh: 36, rg: 3, ry0: 64, fh: 30, c0: 1, c1: 18 };
@@ -90,6 +92,10 @@ function colocarMandos() {
     colocarSobreLienzo($('mandos-coloca'), m ? { x: 16, y: sep + 48, w: 338 } : { x: 22, y: sep + 50, w: 376 }, CV_W, CV_H);
     colocarRejilla();
     colocarCajas();
+    const EG_ = LAY.E, xe = EG_.w - (m ? 92 : 98);
+    colocarSobreLienzo($('esc-arriba'), { x: xe, y: 12 }, CV_W, CV_H);
+    colocarSobreLienzo($('esc-abajo'), { x: xe + 42, y: 12 }, CV_W, CV_H);
+    colocarSobreLienzo($('esc-volver'), { x: xe - 42, y: 12 }, CV_W, CV_H);
     const zb = $('zoom-tabla'), zm = $('mitad-tabla');
     if (m) {
         const T_ = LAY.T;
@@ -132,13 +138,19 @@ function irA(Z, q = 0, sinAnimar) {
     S.Z = Z; S.q = q;
     if (sinAnimar || MOV_REDUCIDO && !S.lento) { fijarVisto(Z, q); llegar({ Z, q, Z0: Z, q0: q, movs: [] }, true); return; }
     S.cola = planificar(S.vZ, S.vq, Z, q);
+    S.despl = 0;
+    // Saltos largos: en total duran unos 2,5 s; con «Paso a paso» solo el último va despacio
+    const N = S.cola.length, largo = S.lento && N > LENTO_MAX, dRap = Math.min(0.6, Math.max(0.025, 2.4 / N));
+    S.cola.forEach((p, i) => { p.dRap = dRap; p.rapido = largo && i < N - 1; });
+    if (largo) { S.aviso = { txt: i18n.t('salto largo: solo el último paso va despacio; para verlos todos, usa «Añadir uno»'), t0: millis() }; anunciar({ tag: 'aviso-' + Date.now(), txt: S.aviso.txt }); }
     actualizarUI();
 }
+const LENTO_MAX = 3;
+const pasoLento = () => S.paso && S.lento && !S.paso.rapido ? S.paso : null;
 function fijarVisto(Z, q) { S.vZ = Z; S.vq = q; S.vis = cfgDe(Z, q); }
 function duracion(p) {
-    if (S.lento) return p.movs.some(m => !m.de) ? { ir: 1.0, para: 2.4, entra: 0.6 } : { ir: 0.6, para: 1.4, entra: 0.6 };
-    const n = S.cola.length, d = Math.max(0.07, 0.6 / (1 + n * 0.35));
-    return { ir: d, para: 0, entra: 0 };
+    if (S.lento && !p.rapido) return p.movs.some(m => !m.de) ? { ir: 1.0, para: 2.4, entra: 0.6 } : { ir: 0.6, para: 1.4, entra: 0.6 };
+    return { ir: p.dRap || 0.6, para: 0, entra: 0 };
 }
 function empezarPaso() {
     const p = S.cola.shift();
@@ -159,11 +171,16 @@ function terminarPaso(rapido) {
     llegar(p, rapido || S.cola.length > 0);
 }
 function avanzar(dt) {
-    if (!S.paso && S.cola.length) empezarPaso();
-    const p = S.paso;
-    if (!p) return;
-    p.t += dt;
-    if (p.t >= p.d.ir + p.d.para + p.d.entra) terminarPaso(false);
+    // en los saltos largos caben varios pasos en un mismo fotograma
+    let resto = dt;
+    for (let k = 0; k < 12; k++) {
+        if (!S.paso && S.cola.length) empezarPaso();
+        const p = S.paso;
+        if (!p) return;
+        const falta = p.d.ir + p.d.para + p.d.entra - p.t;
+        if (resto < falta) { p.t += resto; return; }
+        resto -= falta; terminarPaso(false);
+    }
 }
 // Al llegar a un estado: sellos, retos y avisos
 function llegar(p, intermedio) {
@@ -174,7 +191,7 @@ function llegar(p, intermedio) {
     }
     if (Z === 16 && q === 0) RETOS_ESCENA.hecho('3p4');
     if (Z === 26 && q === 2) RETOS_ESCENA.hecho('fe2');
-    if (intermedio && !S.lento) return;
+    if (intermedio && (!S.lento || p.rapido)) return;
     if (S.modo !== 'llenar') return;
     const sello = q === 0 && Z ? selloDe(Z) : null;
     if (sello && (p.Z0 !== p.Z || p.movs.length === 0 && p.inicial !== true)) S.sello = Object.assign({ t0: millis(), Z }, sello);
@@ -196,16 +213,24 @@ function real(Z) { const r = configNeutra(Z); return ORDEN.filter(sb => sb in EX
 const PER_ORDEN = [0, 1, 1, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 6];
 function ultimoIdx(c) { let i = -1; ORDEN.forEach((sb, k) => { if (c[sb] > 0) i = k; }); return i; }
 function filasVisibles(EG) {
-    let hasta;
-    if (S.modo === 'coloca' && S.col) hasta = ORDEN.indexOf(subDeMoeller(S.col.Z)) + (LAY && LAY.movil ? 2 : 3);
+    let hasta, co = S.modo === 'coloca';
+    if (co && S.col) hasta = ORDEN.indexOf(subDeMoeller(S.col.Z)) + (LAY && LAY.movil ? 2 : 3);
     else {
         let i = ultimoIdx(S.vis);
         if (S.paso) S.paso.movs.forEach(m => { if (m.a) i = Math.max(i, ORDEN.indexOf(m.a)); });
         hasta = Math.max(i + 2, 2);
     }
     hasta = Math.min(18, hasta);
-    const desde = Math.max(0, hasta - EG.max + 1);
-    return { subs: ORDEN.slice(desde, hasta + 1), ocultos: ORDEN.slice(0, desde) };
+    // la escalera sigue sola al último electrón; con ▲ ▼ (o la rueda) se sube y se baja a mano
+    let h2 = hasta;
+    if (!co) { h2 = Math.max(Math.min(hasta, EG.max - 1), Math.min(18, hasta - S.despl)); S.despl = hasta - h2; }
+    const desde = Math.max(0, h2 - EG.max + 1);
+    return { subs: ORDEN.slice(desde, h2 + 1), ocultos: ORDEN.slice(0, desde), arriba: 18 - h2 };
+}
+function moverEscalera(d) {
+    if (S.modo !== 'llenar' || S.paso || S.cola.length) return false;
+    const antes = S.despl; S.despl += d; filasVisibles(LAY.E);
+    return S.despl !== antes;
 }
 function alturas(subs, EG, bot) {
     let k = 0, g = 0, prev = null; const ks = {};
@@ -232,14 +257,15 @@ function dibujarEscalera() {
     tarjetaE(EG.x, EG.y, EG.w, EG.h, m ? 22 : 24);
     forma(R(0, 0, EG.w, EG.bot + 20, 24), { f: 'g:focoE', bb: [0, 0, EG.w, EG.bot + 20], op: OSC() ? 1 : 0.35 });
     T(24, 36, i18n.t('Escalera de energía'), { fs: m ? 18 : 19, w: 700, c: THEME.text });
-    rotuloOscuro(EG.w - 18, 16, i18n.t('escala no real'), 'end');
     ejeEnergia(EG);
     const p = S.paso, co = S.modo === 'coloca';
     // electrones que se mueven en este paso: no se dibujan en su sitio
     const menos = {}; if (p) Object.entries(p.quitados).forEach(([sb, n]) => { menos[sb] = n; });
     const toca = {}; if (p) p.movs.forEach(mv => { if (mv.a) toca[mv.a] = mv.iA; });
     const actual = co ? null : (listaCfg(S.vis).slice(-1)[0] || [])[0];
-    recortar(R(0, EG.top - 34, EG.w, bot - EG.top + 64, 0), () => {
+    botonesEscalera(F, co);
+    recortar(R(0, EG.top - 42, EG.w, bot - EG.top + 72, 0), () => {
+        bandaPeriodo(F, EG);
         ORDEN.forEach(sb => {
             const y = S.ys[sb]; if (y == null || y > EG.bot + 60 || y < EG.top - 60) return;
             if (co) {
@@ -255,7 +281,7 @@ function dibujarEscalera() {
     if (F.ocultos.length) {
         const e = F.ocultos.reduce((a, sb) => a + (co ? capDe(sb) : (S.vis[sb] || 0)), 0);
         const ss = F.ocultos.length > 1 ? F.ocultos[0] + '…' + F.ocultos[F.ocultos.length - 1] : F.ocultos[0];
-        rotuloOscuro(EG.w / 2 + 6, EG.bot - 10, i18n.t('debajo, llenos: {s} · {n} e⁻', { s: ss, n: e }), 'middle');
+        rotuloOscuro(EG.w / 2 + 6, EG.bot - 3, i18n.t('más abajo: {s} · {n} e⁻', { s: ss, n: e }), 'middle');
     }
     forma(`M18 ${EG.sep}H${EG.w - 18}`, { s: THEME.cardEdge, sw: 1.5 });
     if (co) {
@@ -265,6 +291,28 @@ function dibujarEscalera() {
         else if (r && r.aufbau) etiqueta(Math.min(EG.w - 130, 250), S.ys[r.aufbau.bajo] - EG.bh / 2 - 28, i18n.t('¿y este hueco más bajo?'), err, 'middle', 15);
     }
     if (p) dibujarVuelos(p, EG);
+}
+// El periodo del elemento, rodeado en la escalera con el mismo color que en la tabla
+function bandaPeriodo(F, EG) {
+    if (S.modo !== 'llenar' || S.vq || !S.vZ) return;
+    const pl = pasoLento(), per = periodo(pl ? pl.Z : S.vZ);
+    const ss = F.subs.filter(sb => PER_ORDEN[ORDEN.indexOf(sb)] === per - 1 && S.ys[sb] != null);
+    if (!ss.length) return;
+    const ys = ss.map(sb => S.ys[sb]), ya = Math.min(...ys) - EG.bh / 2 - 9, yb = Math.max(...ys) + EG.bh / 2 + 12;
+    const cam = OSC() ? CO.cam : THEME.change, x = LAY.movil ? 38 : 46, w = EG.w - x - 10;
+    forma(R(x, ya, w, yb - ya, 14), { f: cam, op: 0.07 });
+    forma(R(x, ya, w, yb - ya, 14), { s: cam, sw: 1.8, op: 0.75, dash: [7, 5] });
+    const t = i18n.t('periodo {p}', { p: per }), tw = ancho(t, 15, 700) + 18;
+    forma(R(x + w - tw - 12, ya - 12, tw, 24, 12), { f: cam, s: INK, sw: 2 });
+    T(x + w - 12 - tw / 2, ya + 5.5, t, { fs: 15, w: 700, a: 'middle', c: INK });
+}
+let escBot = '';
+function botonesEscalera(F, co) {
+    const k = [co, F.arriba > 0, F.ocultos.length > 0, S.despl !== 0].join();
+    if (k === escBot) return; escBot = k;
+    const a = $('esc-arriba'), b = $('esc-abajo'), v = $('esc-volver');
+    a.hidden = b.hidden = co; v.hidden = co || S.despl === 0;
+    a.disabled = F.arriba <= 0; b.disabled = !F.ocultos.length;
 }
 function mandosColocaLienzo(EG) {
     const y0 = EG.sep, C = S.col, r = C.Z - colocados();
@@ -483,7 +531,7 @@ function mensajeIon(Z, q, c) {
 }
 function estadoPanel() {
     if (S.modo === 'coloca') return estadoColoca();
-    const p = S.paso, Z = p && S.lento ? p.Z : S.vZ, q = p && S.lento ? p.q : S.vq, c = p && S.lento ? cfgDe(Z, q) : S.vis;
+    const p = pasoLento(), Z = p ? p.Z : S.vZ, q = p ? p.q : S.vq, c = p ? cfgDe(Z, q) : S.vis;
     const lista = listaCfg(c), ne = Z - q, cam = CO.cam;
     const e = { lista, Z, ne };
     e.tag2 = Z ? (q ? i18n.t('ion {i} · {n} e⁻', { i: SIM[Z - 1] + cargaSup(q), n: ne }) : nombre(Z) + ' · ' + ne + ' e⁻') : '';
@@ -505,7 +553,7 @@ function estadoPanel() {
     else if (Z === 21 || Z === 39) { e.tag = i18n.t('EMPIEZA EL BLOQUE d'); e.col = cam; }
     else {
         e.col = BL[b];
-        e.tag = g ? i18n.t('BLOQUE {b} · PERIODO {p} · GRUPO {g}', { b, p: per, g }) : i18n.t('BLOQUE {b} · PERIODO {p} · {x}', { b, p: per, x: per === 6 ? i18n.t('LANTÁNIDOS') : i18n.t('ACTÍNIDOS') });
+        e.tag = g ? i18n.t('BLOQUE {b} · PERIODO {p} · GRUPO {g}', { b, p: per, g }) : i18n.t('BLOQUE {b} · {x}', { b, x: per === 6 ? i18n.t('LANTÁNIDOS') : i18n.t('ACTÍNIDOS') });
     }
     return e;
 }
@@ -556,15 +604,20 @@ function dibujarPanel() {
     if (e.k !== S.tag) { S.tag = e.k; S.tagT0 = millis(); anunciar({ tag: e.k, txt: e.tag + '. ' + (e.lista.length ? cfgCorta(e.lista) + '. ' : '') + e.msg }); }
     tarjetaE(P_.x, P_.y, P_.w, P_.h, m ? 22 : 24, THEME.panelBg);
     const px = P_.x + 22, xr = P_.x + P_.w - 22, ancho_ = P_.w - 44;
-    const fsT = m ? 16 : 17, tw = anchoT(e.tag, { fs: fsT, w: 700 }) * 1.06 + 34, sal = salto(S.tagT0);
-    grupo({ x: px + tw / 2, y: P_.y + 34, s: sal }, () => {
+    const lado = 56, zF = S.modo === 'coloca' ? S.col.Z : e.Z;
+    let fsT = m ? 16 : 17, tw = anchoT(e.tag, { fs: fsT, w: 700 }) * 1.06 + 34, ficha = zF > 0;
+    if (ficha && tw > ancho_ - lado - 12) { fsT = 15; tw = anchoT(e.tag, { fs: fsT, w: 700 }) * 1.06 + 28; }
+    if (tw > ancho_ - lado - 12) { ficha = false; fsT = m ? 16 : 17; tw = anchoT(e.tag, { fs: fsT, w: 700 }) * 1.06 + 34; }
+    const sal = salto(S.tagT0), xt = ficha ? px + lado + 12 : px, yt = ficha ? P_.y + 28 : P_.y + 34, dy = ficha ? 5 : 0;
+    if (ficha) fichaElemento(px, P_.y + 12, lado, zF, S.modo === 'llenar' && e.Z - e.ne ? cargaSup(e.Z - e.ne) : '', S.tagT0);
+    grupo({ x: xt + tw / 2, y: yt, s: sal }, () => {
         if (sombra()) forma(R(-tw / 2 + 3, -15, tw, 36, 18), { f: INK });
         forma(R(-tw / 2, -18, tw, 36, 18), { f: e.col, s: INK, sw: 2.5 });
         T(0, 6, e.tag, { fs: fsT, w: 700, a: 'middle', c: INK });
     });
     // configuración: completa si cabe; si no, la abreviada
-    let fs = m ? 24 : 27, lista = e.lista, w2 = e.tag2 ? anchoT(e.tag2, { fs: 15, w: 600, sys: true }) : 0;
-    let wc = anchoCfg(lista, fs), y0 = P_.y + 92, linea2 = e.linea2, tag2Arriba = false;
+    let fs = m ? 24 : 27, lista = e.lista, w2 = ficha ? -14 : e.tag2 ? anchoT(e.tag2, { fs: 15, w: 600, sys: true }) : 0;
+    let wc = anchoCfg(lista, fs), y0 = P_.y + 92 + dy, linea2 = e.linea2, tag2Arriba = false;
     while (wc + w2 + 14 > ancho_ && fs > (m ? 20 : 22)) { fs -= 1; wc = anchoCfg(lista, fs); }
     if (wc + w2 + 14 > ancho_) {
         if (wc <= ancho_ && tw + w2 + 14 <= ancho_) tag2Arriba = true;
@@ -579,25 +632,35 @@ function dibujarPanel() {
     while (anchoCfg(lista, fs) > ancho_ && fs > 18) fs -= 1;
     if (lista.length) cfgTexto(px, y0, lista, fs, THEME.text, e.marca);
     else T(px, y0, '—', { fs, w: 600, c: THEME.textDim });
-    if (e.tag2) T(xr, tag2Arriba ? P_.y + 41 : y0 - 2, e.tag2, { fs: 15, w: 600, c: THEME.textDim, a: 'end', sys: true });
+    if (e.tag2 && ficha) T(xt + 4, P_.y + 64, e.tag2, { fs: 15, w: 600, c: THEME.textDim, sys: true });
+    else if (e.tag2) T(xr, tag2Arriba ? P_.y + 41 : y0 - 2, e.tag2, { fs: 15, w: 600, c: THEME.textDim, a: 'end', sys: true });
     const l2 = partir(linea2, ancho_, { fs: m ? 15.5 : 17, w: 600 });
-    l2.slice(0, 2).forEach((t, i) => T(px, P_.y + 124 + i * 21, t, { fs: m ? 15.5 : 17, w: 600, c: THEME.textDim }));
-    const ly = P_.y + 140 + (l2.length > 1 ? 21 : 0);
+    l2.slice(0, 2).forEach((t, i) => T(px, P_.y + 124 + dy + i * 21, t, { fs: m ? 15.5 : 17, w: 600, c: THEME.textDim }));
+    const ly = P_.y + 140 + dy + (l2.length > 1 ? 21 : 0);
     forma(`M${px} ${ly}H${xr}`, { s: THEME.linea, sw: 1.4 });
-    const fsM = m ? 16.5 : 18, lead = m ? 23 : 25, lin = partir(e.msg, ancho_, { fs: fsM, w: 500 });
+    const fsM = m ? 16.5 : 18, lead = m ? 23 : 24, lin = partir(e.msg, ancho_, { fs: fsM, w: 500 });
     lin.forEach((t, i) => T(px, ly + 28 + i * lead, t, { fs: fsM, w: 500, c: THEME.text }));
 }
 
 // ═════════ TABLA, MODELO Y MOELLER ═════════
 function dibujarTablaEscena() {
-    const TG = LAY.T, co = S.modo === 'coloca', Z = co ? S.col.Z : (S.paso && S.lento ? S.paso.Z : S.vZ);
-    dibujarTabla(TG, { Z, periodo: Z ? periodo(Z) : null, objetivo: co ? S.col.Z : null, foco: S.focoTabla });
+    const TG = LAY.T, co = S.modo === 'coloca', Z = co ? S.col.Z : (pasoLento() ? S.paso.Z : S.vZ);
+    dibujarTabla(TG, { Z, periodo: Z ? periodo(Z) : null, objetivo: co ? S.col.Z : null, foco: S.focoTabla, popT0: S.tagT0 });
+    nombreSobreTabla(TG);
     if (LAY.movil) { if (!S.tablaZoom) T(TG.x + 22, TG.y + TG.h - 9, i18n.t('toca la tabla para ampliarla'), { fs: 13, c: THEME.textDim, sys: true }); return; }
     grupo({ x: TG.x, y: TG.y }, () => {
         if (co) { etiqueta(344, 112, i18n.t('Reto del {n}: {z} electrones', { n: nombre(S.col.Z), z: S.col.Z }), OSC() ? CO.cyan : THEME.accent, 'middle', 16); return; }
         if (S.sello && millis() - S.sello.t0 < 4200) return;
         if (!S.paso && !S.cola.length && !S.vq && S.vZ) anotarGrupo(S.vZ, TG);
     });
+}
+// Al pasar el ratón (o el foco) por un elemento, su nombre
+function nombreSobreTabla(TG) {
+    const Z = S.hoverZ || S.focoTabla; if (!Z || LAY.movil) return;
+    const xy = celdaXY(Z, TG); if (!xy) return;
+    const t = nombre(Z) + ' · ' + Z, w = ancho(t, 15) + 20;
+    const cx = Math.max(TG.x + 8 + w / 2, Math.min(TG.x + TG.w - 8 - w / 2, TG.x + xy[0] + TG.cw / 2));
+    etiqueta(cx, TG.y + xy[1] - 17, t, OSC() ? '#dcebf6' : THEME.accent, 'middle', 15);
 }
 // «grupo 1: todos terminan en s¹», con la columna rodeada y algunos ejemplos
 function anotarGrupo(Z, TG) {
@@ -628,7 +691,7 @@ function subModelo() {
 }
 function hastaMoeller() {
     if (S.modo === 'coloca') return subDeMoeller(S.col.Z);
-    const Z = S.paso && S.lento ? S.paso.Z : S.vZ, q = S.paso && S.lento ? S.paso.q : S.vq;
+    const Z = pasoLento() ? S.paso.Z : S.vZ, q = pasoLento() ? S.paso.q : S.vq;
     return Z - q > 0 ? subDeMoeller(Z - q) : null;
 }
 function dibujarModeloYMoeller() {
@@ -659,6 +722,7 @@ function setup() {
     frameRate(60);
     iniciarSelectorTema();
     crearRejilla();
+    colocarMandos();
     fijarVisto(S.Z, S.q);
     iniciarEventos();
     moverAlturas(LAY.E, 0, true);
@@ -717,7 +781,7 @@ function escribirFrase() {
     if (S.modo === 'coloca') {
         a = i18n.t('Coloca los {z} electrones del {n} y pulsa «Comprobar»', { z: S.col.Z, n: nombre(S.col.Z) });
         b = av || i18n.t('las pistas no dan la solución: solo dicen qué regla falla');
-    } else if (S.paso && S.lento) {
+    } else if (pasoLento()) {
         const p = S.paso, ent = p.movs.find(m => m.a && !m.de), sal = p.movs.find(m => m.de && !m.a), sal2 = p.movs.find(m => m.de && m.a);
         const t = p.t - p.d.ir;
         if (ent && !sal2) {
@@ -785,6 +849,8 @@ function crearRejilla() {
             elegirElemento(Z);
         });
         b.addEventListener('focus', () => { S.focoTabla = Z; });
+        b.addEventListener('mouseenter', () => { S.hoverZ = Z; });
+        b.addEventListener('mouseleave', () => { if (S.hoverZ === Z) S.hoverZ = null; });
         b.addEventListener('blur', () => { if (S.focoTabla === Z) S.focoTabla = null; });
         cont.appendChild(b);
     }
@@ -856,6 +922,15 @@ function iniciarEventos() {
     $('btn-quitar').addEventListener('click', () => irA(S.Z - 1, 0));
     $('btn-mas').addEventListener('click', () => irA(S.Z, S.q - 1));
     $('btn-menos').addEventListener('click', () => irA(S.Z, S.q + 1));
+    $('esc-arriba').addEventListener('click', () => moverEscalera(-2));
+    $('esc-abajo').addEventListener('click', () => moverEscalera(2));
+    $('esc-volver').addEventListener('click', () => { S.despl = 0; });
+    $('canvas-container').addEventListener('wheel', (e) => {
+        const cv = document.querySelector('#canvas-container canvas'); if (!cv || LAY.movil) return;
+        const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * CV_W, y = (e.clientY - r.top) / r.height * CV_H;
+        if (x > LAY.E.w || y > LAY.E.sep || !e.deltaY) return;
+        if (moverEscalera(e.deltaY > 0 ? 1 : -1)) e.preventDefault();
+    }, { passive: false });
     $('btn-comprobar').addEventListener('click', comprobar);
     $('btn-otro').addEventListener('click', otroElemento);
     $('zoom-tabla').addEventListener('click', () => { S.tablaZoom = S.tablaZoom ? null : 'izq'; rehacerComposicion(); });
@@ -869,7 +944,7 @@ function iniciarEventos() {
     iniciarPopover('btn-ayuda', 'panel-ayuda');
     document.querySelectorAll('[data-reenvia]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); $(b.dataset.reenvia).click(); }));
     iniciarEnlaceClase({ ruta: 'configuracion-electronica', parametros: parametrosClase, nota: notaClase });
-    ayudaTeclado('panel-ayuda', [i18n.t('← →: elemento anterior o siguiente'), i18n.t('+ y −: ganar o perder un electrón (ion)'), i18n.t('En la tabla: flechas para moverse e Intro para elegir'), i18n.t('En «Colócalos tú»: Tab entre cajas y espacio para cambiar')]);
+    ayudaTeclado('panel-ayuda', [i18n.t('← →: elemento anterior o siguiente'), i18n.t('+ y −: ganar o perder un electrón (ion)'), i18n.t('▲ ▼ o la rueda del ratón: subir y bajar por la escalera'), i18n.t('En la tabla: flechas para moverse e Intro para elegir'), i18n.t('En «Colócalos tú»: Tab entre cajas y espacio para cambiar')]);
     document.addEventListener('keydown', (e) => {
         if (e.ctrlKey || e.metaKey || e.altKey || focoEscribe(e)) return;
         if (e.target.closest('input, select, textarea, [role="radiogroup"], [role="tablist"], #rejilla')) return;

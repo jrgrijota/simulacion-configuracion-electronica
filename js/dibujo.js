@@ -21,6 +21,8 @@ Object.assign(GR, {
     focoE:    ['r', [0.55, 0.45, 0.65], [[0, 'rgba(45,119,173,.55)'], [1, 'rgba(45,119,173,0)']]],
     vidrio:   ['l', [0, 0, 0, 1], [[0, '#1d4a70'], [0.55, '#123756'], [1, '#0c2840']]],
     vidrioOk: ['l', [0, 0, 0, 1], [[0, '#245a86'], [1, '#143e60']]],
+    estanteCuerpo: ['l', [0, 0, 1, 0], [[0, 'rgba(120,180,230,0)'], [0.12, 'rgba(120,180,230,.28)'], [0.88, 'rgba(120,180,230,.28)'], [1, 'rgba(120,180,230,0)']]],
+    energia:  ['l', [0, 0, 0, 1], [[0, 'rgba(150,110,255,.20)'], [0.5, 'rgba(60,120,200,.05)'], [1, 'rgba(0,200,255,.10)']]],
     estante:  ['l', [0, 0, 1, 0], [[0, 'rgba(159,214,255,0)'], [0.15, 'rgba(159,214,255,.55)'], [0.85, 'rgba(159,214,255,.55)'], [1, 'rgba(159,214,255,0)']]],
     eBola:    ['r', [0.35, 0.3, 0.75], [[0, '#e6f4ff'], [0.45, '#6cb8ff'], [1, '#2a6fb0']]],
     modBg:    ['r', [0.45, 0.4, 0.7], [[0, '#1a2e44'], [1, '#0d1824']]],
@@ -115,6 +117,10 @@ const anchoCfg = (lista, fs) => cfgTexto(0, 0, lista, fs, '', null, true);
 function cajaVidrio(x, y, w, h, o = {}) {
     forma(R(x + 2, y + 4, w, h, 9), { f: INK, op: 0.6 });
     forma(R(x, y, w, h, 9), { f: o.lleno ? 'g:vidrioOk' : 'g:vidrio', bb: [x, y, w, h], s: INK, sw: 3.5 });
+    if (o.tinte) {                           // el color del bloque une la escalera con la tabla
+        if (o.lleno) forma(R(x + 2, y + 2, w - 4, h - 4, 7), { f: o.tinte, op: 0.13 });
+        recortar(R(x + 2, y + 2, w - 4, h - 4, 7), () => forma(R(x, y + h - 6.5, w, 6, 0), { f: o.tinte, op: o.lleno ? 0.9 : 0.4 }));
+    }
     forma(R(x + 1.5, y + 1.5, w - 3, h - 3, 7.5), { s: o.borde || '#d8efff', so: o.borde ? 1 : 0.55, sw: o.borde ? 2.6 : 1.4 });
     forma(R(x + 5, y + 4, w * 0.34, 4, 2), { f: '#fff', op: 0.3 });
 }
@@ -127,6 +133,7 @@ function espin(x, y, arriba, col = CO.E, h = 28, sw = 3.6) {
 }
 function electronBola(x, y, r = 6.8, op = 1) {
     grupo({ op }, () => {
+        circ_(x, y, r * 2.1, { f: 'g:halo', op: 0.55 });
         circ_(x, y + 1.5, r + 1.5, { f: INK, op: 0.5 });
         circ_(x, y, r, { f: 'g:eBola', s: INK, sw: 2 });
         circ_(x - r * 0.32, y - r * 0.35, r * 0.28, { f: '#fff', op: 0.8 });
@@ -159,7 +166,11 @@ function posElectron(sb, i, y, EG) {
 // Una fila de la escalera. oc = número de electrones o, en «Colócalos tú», lista por caja ['ud', 'u', '']
 function filaEscalera(sb, y, oc, EG, o = {}) {
     const x0 = EG.x0, act = o.actual;
-    forma(R(x0 - 50, y + EG.bh / 2 + 1, EG.w - x0 + 40, 3, 0), { f: 'g:estante', bb: [x0 - 50, y, EG.w - x0 + 40, 3], op: act ? 1 : 0.55 });
+    const ex = x0 - 50, ew = EG.w - x0 + 40, ey = y + EG.bh / 2 + 1, tin = BL[sb[1]];
+    if (act) forma(R(ex + 30, ey - 5, ew - 60, 16, 8), { f: 'g:estante', bb: [ex, ey, ew, 16], op: 0.22 });
+    forma(R(ex, ey, ew, 7, 0), { f: 'g:estanteCuerpo', bb: [ex, ey, ew, 7], op: act ? 1 : 0.7 });
+    recortar(R(ex + ew * 0.12, ey + 4.5, ew * 0.76, 2.5, 0), () => forma(R(ex, ey + 4.5, ew, 2.5, 0), { f: tin, op: act ? 0.75 : 0.4 }));
+    forma(R(ex, ey, ew, 1.6, 0), { f: 'g:estante', bb: [ex, ey, ew, 2], op: act ? 1 : 0.7 });
     etqSub(x0 - 14, y, sb, act, EG.fsSub);
     const M = medidaFila(sb, EG), l = sb[1], n = NORB[l];
     let tot = 0;
@@ -169,7 +180,7 @@ function filaEscalera(sb, y, oc, EG, o = {}) {
         for (let i = 0; i < n; i++) {
             const bx = x0 + i * (M.bw + M.g), v = cajas[i] || '';
             const mal = o.mal && o.mal.includes(i), toca = o.toca === i, foco = o.foco === i;
-            cajaVidrio(bx, y - hf / 2, M.bw, hf, { lleno: v.length > 0, borde: mal ? CO.ERR : (toca || foco) ? CO.cyan : null });
+            cajaVidrio(bx, y - hf / 2, M.bw, hf, { tinte: tin, lleno: v.length > 0, borde: mal ? CO.ERR : (toca || foco) ? CO.cyan : null });
             const hE = Math.min(28, hf - 12) * (M.bw < 34 ? 0.92 : 1);
             if (v.includes('u')) espin(bx + (v.length > 1 ? M.bw / 3 : M.bw / 2), y + 1, true, CO.E, hE, M.bw < 34 ? 3.2 : 3.6);
             if (v.includes('d')) espin(bx + (v.length > 1 ? M.bw * 2 / 3 : M.bw / 2), y + 1, false, CO.E, hE, M.bw < 34 ? 3.2 : 3.6);
@@ -178,7 +189,7 @@ function filaEscalera(sb, y, oc, EG, o = {}) {
         }
     } else {
         const cap = CAP[l], hh = 34;
-        cajaVidrio(x0, y - hh / 2, M.w, hh, { lleno: oc > 0, borde: o.toca != null ? CO.cyan : null });
+        cajaVidrio(x0, y - hh / 2, M.w, hh, { tinte: tin, lleno: oc > 0, borde: o.toca != null ? CO.cyan : null });
         for (let i = 0; i < cap; i++) {
             const cx = x0 + 15 + i * M.paso;
             if (i < oc) electronBola(cx, y, M.paso * 0.425);
@@ -194,7 +205,7 @@ function ejeEnergia(EG) {
     forma(`M32 ${bot + 22}V${top - 10}`, { s: INK, sw: 7, lc: 'round', op: sombra() ? 1 : 0 });
     forma(`M32 ${bot + 22}V${top - 8}`, { s: OSC() ? '#8fb3d1' : THEME.axis, sw: 3, lc: 'round' });
     forma(P([32, top - 22], [24, top - 6], [40, top - 6]), { f: OSC() ? '#8fb3d1' : THEME.axis, s: INK, sw: 2 });
-    grupo({ x: 22, y: top + 6, rot: -Math.PI / 2 }, () => T(0, 0, i18n.t('más energía'), { fs: 15, w: 600, c: THEME.textDim, a: 'end', sys: true }));
+    grupo({ x: 22, y: top + 6, rot: -Math.PI / 2 }, () => T(0, 0, i18n.t('más energía · escala no real'), { fs: 15, w: 600, c: THEME.textDim, a: 'end', sys: true }));
 }
 function rotuloOscuro(x, y, t, an = 'start') {
     const fs = 15, w = ancho(t, fs, 400, true) + 26, h = 28, x0 = an === 'end' ? x - w : an === 'middle' ? x - w / 2 : x;
@@ -254,7 +265,10 @@ function dibujarTabla(TG, o) {
             const xy = celdaXY(Z, TG); if (!xy) continue;
             const [x, y, h] = xy, b = bloque(Z), hecho = Z <= zAct, act = Z === zAct, obj = o.objetivo === Z, foco = o.foco === Z;
             if (sombra() || hecho) forma(R(x + 1.5, y + 2.5, TG.cw, h, 6), { f: INK, op: hecho ? 0.55 : 0.3 });
+            const ctxT = cx2(), sal = act && o.popT0 ? salto(o.popT0) : 1;
+            if (sal !== 1) { ctxT.save(); ctxT.translate(x + TG.cw / 2, y + h / 2); ctxT.scale(sal, sal); ctxT.translate(-x - TG.cw / 2, -y - h / 2); }
             forma(R(x, y, TG.cw, h, TG.compacta ? 4 : 6), { f: hecho ? BL[b] : vacia, fo: hecho ? (act ? 1 : 0.82) : 1, s: hecho ? INK : vBorde, sw: hecho ? 1.6 : 1 });
+            if (!hecho && !cont) { forma(R(x, y, TG.cw, h, TG.compacta ? 4 : 6), { f: BL[b], op: OSC() ? 0.1 : 0.16 }); recortar(R(x, y, TG.cw, h, TG.compacta ? 4 : 6), () => forma(R(x, y + h - 3, TG.cw, 3, 0), { f: BL[b], op: 0.45 })); }
             if (hecho && cont) trama(b, x, y, TG.cw, h);
             if (hecho) forma(R(x + 4, y + 3, TG.cw * 0.45, 3, 1.5), { f: '#fff', op: 0.35 });
             const fsS = TG.compacta ? 10 : (h > 32 ? 17 : 15);
@@ -265,6 +279,7 @@ function dibujarTabla(TG, o) {
                 forma(R(x - 4, y - 4, TG.cw + 8, h + 8, 9), { s: col, sw: 9, op: 0.25 });
                 forma(R(x - 4, y - 4, TG.cw + 8, h + 8, 9), { s: col, sw: 3.5 });
             }
+            if (sal !== 1) ctxT.restore();
         }
         // huecos del bloque f en el grupo 3
         [[6, '57–71'], [7, '89–103']].forEach(([r, t]) => {
@@ -277,46 +292,89 @@ function dibujarTabla(TG, o) {
 }
 
 // ═════════ MODELO: forma del orbital (solo la forma) ═════════
-// Puntos con la densidad de probabilidad (forma cualitativa):
-// s ∝ e^(−d/k); p ∝ cos²θ (dos lóbulos), d ∝ cos²2θ (cuatro), f ∝ cos²3θ (seis)
-const NUBES = {};
-function nubePuntos(tipo, r) {
-    const k = tipo + r;
-    if (NUBES[k]) return NUBES[k];
-    const R_ = gen({ s: 11, p: 8, d: 26, f: 58 }[tipo]), l = L_DE[tipo], kk = tipo === 's' ? r * 0.3 : r * (0.2 - 0.02 * l);
-    const path = new Path2D(); let n = 0, it = 0;
-    const norma = tipo === 's' ? 1 : Math.pow(2 * l, 2 * l) * Math.exp(-2 * l) * 1.05;
-    while (n < 650 && it < 60000) {
-        it++;
-        const x = (R_() * 2 - 1) * r, y = (R_() * 2 - 1) * r, d = Math.hypot(x, y);
-        if (d > r * 0.95) continue;
-        const th = Math.atan2(y, x) - Math.PI / 2;
-        const f = tipo === 's' ? Math.exp(-d / kk) : Math.pow(d / kk, 2 * l) * Math.exp(-d / kk) * Math.pow(Math.cos(l * th), 2) / norma;
-        if (R_() < f) { n++; path.moveTo(x + 1.5, y); path.arc(x, y, 1.5, 0, Math.PI * 2); }
-    }
-    NUBES[k] = path;
-    return path;
+// El orbital se dibuja como en los libros: la superficie que encierra la zona donde es más
+// probable encontrar al electrón (esfera en s, dos lóbulos en p, cuatro en d, seis en f),
+// con volumen (luz arriba a la izquierda) y, encima, la nube de puntos, que centellea:
+// cada punto es un sitio donde podría encontrarse el electrón. Crece con n (3p > 2p).
+const NUBES = {}, NUBE_IMG = {};
+const radioOrbital = (sb, r) => r * Math.min(0.97, 0.56 + 0.062 * nDe(sb));
+// Densidad de la nube en un corte por el núcleo (x, y de −1 a 1). Solo la forma:
+// s, una bola; p, dos lóbulos; d, cuatro; f, seis. Más densa donde es más probable hallar el electrón.
+function densidadNube(tipo, x, y) {
+    const d = Math.hypot(x, y); if (d >= 1) return 0;
+    const borde = 1 - Math.pow(d, 8);
+    if (tipo === 's') return Math.exp(-3.0 * d) * borde;
+    const l = L_DE[tipo], th = Math.atan2(x, -y);
+    const ang = Math.pow(tipo === 'd' ? Math.sin(l * th) : Math.cos(l * th), 2);
+    const u = d / 0.5, rad = Math.pow(u * u * Math.exp(2 * (1 - u)), 1.7);
+    return ang * rad * borde;
 }
-function dibujarModelo(cx, cy, r, sb, op = 1, cap = true) {
-    const tipo = sb ? sb[1] : null;
+// La nube como imagen (se calcula una vez por forma y tamaño): densidad con grano y la línea de contorno
+function imagenNube(tipo, Rm) {
+    const N = Math.round(Rm) * 4, k = tipo + N;
+    if (NUBE_IMG[k]) return NUBE_IMG[k];
+    const c = document.createElement('canvas'); c.width = c.height = N;
+    const g = c.getContext('2d'), im = g.createImageData(N, N), px = im.data, R_ = gen(97 + L_DE[tipo]);
+    const iso = tipo === 's' ? 0.085 : 0.2;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+        const x = (i + 0.5) / N * 2 - 1, y = (j + 0.5) / N * 2 - 1, ro = densidadNube(tipo, x, y), o = (j * N + i) * 4;
+        if (ro <= 0.004) continue;
+        const t = Math.min(1, Math.pow(ro, 0.7)), cont = Math.exp(-Math.pow((ro - iso) / (iso * 0.16), 2));
+        const grano = 0.8 + 0.4 * R_();
+        px[o] = 70 + 170 * t + 40 * cont; px[o + 1] = 140 + 108 * t + 40 * cont; px[o + 2] = 238 + 17 * t;
+        px[o + 3] = 255 * Math.min(1, (0.08 + 1.1 * t) * grano + 0.5 * cont);
+    }
+    g.putImageData(im, 0, 0);
+    NUBE_IMG[k] = c;
+    return c;
+}
+function nubePuntos(tipo, Rm) {
+    const k = tipo + Math.round(Rm);
+    if (NUBES[k]) return NUBES[k];
+    const R_ = gen({ s: 11, p: 8, d: 26, f: 58 }[tipo]), grupos = Array.from({ length: 6 }, () => new Path2D());
+    let n = 0, it = 0;
+    while (n < 300 && it < 60000) {
+        it++;
+        const x = R_() * 2 - 1, y = R_() * 2 - 1;
+        if (R_() < densidadNube(tipo, x, y) * 0.9) { const rr = 0.8 + R_() * 0.8, g = grupos[n % 6]; g.moveTo(x * Rm + rr, y * Rm); g.arc(x * Rm, y * Rm, rr, 0, Math.PI * 2); n++; }
+    }
+    NUBES[k] = grupos;
+    return grupos;
+}
+function dibujarModelo(cx, cy, r, sb) {
+    const tipo = sb ? sb[1] : null, ctx = cx2(), tm = (typeof millis === 'function' ? millis() : 0) / 1000;
     circ_(cx + 3, cy + 5, r + 5, { f: INK, op: 0.55 });
     circ_(cx, cy, r, { f: 'g:modBg' });
     recortar(E(cx, cy, r - 2, r - 2), () => {
-        if (tipo) grupo({ x: cx, y: cy, op }, () => {
-            const l = L_DE[tipo];
-            if (tipo === 's') circ_(0, 0, r * 0.8, { f: 'g:nubeO' });
-            else for (let i = 0; i < 2 * l; i++) {
-                const a = -Math.PI / 2 + i * Math.PI / l, d = r * (0.42 + 0.04 * l), rr = r * (0.34 - 0.05 * l);
-                circ_(Math.cos(a) * d, Math.sin(a) * d, rr, { f: 'g:nubeO' });
-            }
-            const ctx = cx2(); ctx.fillStyle = '#cfe8ff'; ctx.globalAlpha *= 0.8; ctx.fill(nubePuntos(tipo, r)); ctx.globalAlpha /= 0.8;
+        // ejes tenues: es una lámina de un modelo, no una foto
+        forma(`M${cx - r} ${cy}H${cx + r}M${cx} ${cy - r}V${cy + r}`, { s: '#5f86a8', sw: 1, dash: [3, 4], op: 0.45 });
+        if (tipo) grupo({ x: cx, y: cy }, () => {
+            const Rm = radioOrbital(sb, r - 4), late = MOV_REDUCIDO ? 1 : 1 + 0.018 * Math.sin(tm * 1.6);
+            const a0 = ctx.globalAlpha;
+            ctx.imageSmoothingEnabled = true;
+            // resplandor y nube
+            ctx.globalAlpha = a0 * 0.35; ctx.drawImage(imagenNube(tipo, Rm), -Rm * 1.12 * late, -Rm * 1.12 * late, Rm * 2.24 * late, Rm * 2.24 * late);
+            ctx.globalAlpha = a0; ctx.drawImage(imagenNube(tipo, Rm), -Rm * late, -Rm * late, Rm * 2 * late, Rm * 2 * late);
+            // los puntos centellean por grupos: el electrón puede estar en cualquiera
+            nubePuntos(tipo, Rm).forEach((g, k) => {
+                ctx.globalAlpha = a0 * (MOV_REDUCIDO ? 0.6 : 0.25 + 0.65 * (0.5 + 0.5 * Math.sin(tm * (1.3 + k * 0.37) + k * 1.9)));
+                ctx.fillStyle = '#ffffff'; ctx.fill(g);
+            });
+            ctx.globalAlpha = a0;
         });
-        forma(`M${cx - r} ${cy}H${cx + r}M${cx} ${cy - r}V${cy + r}`, { s: '#5f86a8', sw: 1, dash: [3, 4], op: 0.6 });
+        circ_(cx, cy, 8, { f: CO.nucleo, op: 0.28 });
         circ_(cx, cy, 4.5, { f: CO.nucleo, s: INK, sw: 1.5 });
     });
     circ_(cx, cy, r, { s: INK, sw: 8 });
     forma(E(cx, cy, r + 6, r + 6), { s: CO.cyan, sw: 1.6, op: 0.7, dash: [6, 6] });
-    T(cx + 10, cy + 24, i18n.t('núcleo'), { fs: 15, w: 600, c: '#ffc2b8', borde: '#0d1824', bw: 4, sys: true });
+    T(cx + 9, cy + 20, i18n.t('núcleo'), { fs: 13, w: 600, c: '#ffc2b8', borde: '#0d1824', bw: 4, sys: true, fija: true });
+    if (tipo) {                               // insignia: forma y cuántos orbitales tiene el subnivel
+        const n = NORB[tipo], t = n === 1 ? i18n.t('forma s · 1 orbital') : i18n.t('forma {t} · {n} orbitales', { t: tipo, n });
+        const w = ancho(t, 13.5, 700) + 22, col = BL[tipo];
+        forma(R(cx - w / 2 + 2, cy - r - 13, w, 26, 13), { f: INK });
+        forma(R(cx - w / 2, cy - r - 16, w, 26, 13), { f: col, s: INK, sw: 2.2 });
+        T(cx, cy - r + 2, t, { fs: 13.5, w: 700, a: 'middle', c: INK });
+    }
 }
 function rotuloModelo(cx, y, w, sb, fs = 15.5) {
     if (sombra()) forma(R(cx - w / 2 + 2, y + 3, w, 48, 16), { f: INK });
@@ -344,5 +402,21 @@ function dibujarMoeller(MX, MY, MW, MH, hasta, o = {}) {
         const i = ORDEN.indexOf(sb), hecho = i >= 0 && i <= idx, act = sb === hasta;
         if (act) circ_(x, y - 1, 16, { f: cont ? '#000' : '#fff', fo: 0.6, s: cont ? CO.cyan : '#0090c0', sw: 3 });
         T(x, y + 5, sb, { fs: 16, w: 700, a: 'middle', fija: true, c: hecho ? (cont ? BL[sb[1]] : BLo[sb[1]]) : (cont ? '#888' : '#8aa2b8'), borde: THEME.paper, bw: 5 });
+    });
+}
+
+// ═════════ FICHA DEL ELEMENTO (panel de estado) ═════════
+function fichaElemento(x, y, lado, Z, carga, t0) {
+    const b = bloque(Z), sal = salto(t0);
+    grupo({ x: x + lado / 2, y: y + lado / 2, s: sal }, () => {
+        const h = lado / 2;
+        forma(R(-h + 3, -h + 4, lado, lado, 11), { f: INK, op: 0.6 });
+        forma(R(-h, -h, lado, lado, 11), { f: BL[b], s: INK, sw: 2.6 });
+        if (temaActual() === 'contraste') trama(b, -h, -h, lado, lado);
+        forma(R(-h + 5, -h + 4, lado * 0.42, 3.5, 2), { f: '#fff', op: 0.4 });
+        T(-h + 6, -h + 15, String(Z), { fs: 11.5, w: 700, c: '#1d2c3a', fija: true, sys: true });
+        const sim = SIM[Z - 1];
+        T(carga ? -3 : 0, h - 11, sim, { fs: sim.length > 1 ? 25 : 28, w: 700, c: INK, a: 'middle', fija: true });
+        if (carga) T(anchoT(sim, { fs: sim.length > 1 ? 25 : 28, w: 700, fija: true }) / 2 - 2, h - 26, carga, { fs: 14, w: 700, c: INK, fija: true });
     });
 }
