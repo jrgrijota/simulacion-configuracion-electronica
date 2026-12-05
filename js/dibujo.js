@@ -308,19 +308,35 @@ const ORBITALES = {
 };
 const TINTES_ORB = [[108, 184, 255], [255, 150, 205], [196, 236, 110]];
 const NUBES = {};
-const radioOrbital = (sb, r) => r * Math.min(1, 0.74 + 0.04 * nDe(sb));
-function nube3D(tipo, i, n) {
-    const k = tipo + i + '_' + n;
+const radioOrbital = (sb, r) => r * Math.min(1, 0.8 + 0.03 * nDe(sb));
+// Parte radial del orbital hidrogenoide n, l: R ∝ ρ^l · e^(−ρ/2) · L(ρ), con ρ = 2r/n.
+// Devuelve radios (0 a 1) repartidos según r²·R²: con sus nodos (el 2s tiene uno; el 3s, dos…).
+const RADIAL = {};
+function radiosDe(n, l) {
+    const k = n + '_' + l;
+    if (RADIAL[k]) return RADIAL[k];
+    const a = 2 * l + 1, gr = n - l - 1, N = 1600, rMax = 4 * n * n + 12, P_ = new Float64Array(N + 1);
+    const lag = (x) => { let L0 = 1, L1 = 1 + a - x; if (gr === 0) return 1; for (let j = 1; j < gr; j++) { const L2 = ((2 * j + 1 + a - x) * L1 - (j + a) * L0) / (j + 1); L0 = L1; L1 = L2; } return L1; };
+    let ac = 0;
+    for (let j = 1; j <= N; j++) { const r = rMax * j / N, ro = 2 * r / n, R_ = Math.pow(ro, l) * Math.exp(-ro / 2) * lag(ro); ac += r * r * R_ * R_; P_[j] = ac; }
+    const q = (u) => { let lo = 0, hi = N; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P_[m] < u * ac) lo = m; else hi = m; } return hi / N; };
+    const r98 = q(0.98);
+    RADIAL[k] = (u) => Math.min(1, q(u * 0.995) / r98 * 0.94);     // el 98 % de las veces, dentro del 94 % del círculo
+    return RADIAL[k];
+}
+// Posiciones donde puede aparecer el electrón del orbital i de un subnivel, sorteadas con |ψ|²
+function nube3D(sb, i) {
+    const tipo = sb[1], k = sb + '_' + i;
     if (NUBES[k]) return NUBES[k];
-    const R_ = gen(31 + L_DE[tipo] * 17 + i * 5), fn = ORBITALES[tipo][i][1], pts = [];
+    const R_ = gen(31 + L_DE[tipo] * 17 + i * 5 + nDe(sb) * 101), fn = ORBITALES[tipo][i][1], pts = [], rad = radiosDe(nDe(sb), L_DE[tipo]);
     const dir = () => { const z = R_() * 2 - 1, a = R_() * Math.PI * 2, h = Math.sqrt(1 - z * z); return [h * Math.cos(a), h * Math.sin(a), z]; };
     let mx = 0; for (let j = 0; j < 3000; j++) { const d = dir(); mx = Math.max(mx, Math.abs(fn(d[0], d[1], d[2]))); }
     let it = 0;
-    while (pts.length < n && it++ < 200000) {
+    while (pts.length < 4200 && it++ < 400000) {
         const d = dir(), a = fn(d[0], d[1], d[2]) / mx;
-        if (R_() > a * a * a * a) continue;
-        const r = tipo === 's' ? Math.min(0.97, -Math.log(1 - R_() * 0.96) / 3.0) : 0.2 + 0.78 * (R_() + R_() + R_()) / 3;
-        pts.push([d[0] * r, d[1] * r, d[2] * r, R_() * 6.28]);
+        if (R_() > a * a) continue;
+        const r = rad(R_());
+        pts.push([d[0] * r, d[1] * r, d[2] * r, r]);
     }
     NUBES[k] = pts;
     return pts;
@@ -345,9 +361,19 @@ function dibujarModelo(cx, cy, r, sb, o = {}) {
         });
         if (!tipo) return;
         const lista = ORBITALES[tipo], cuales = o.cual == null || o.cual < 0 ? lista.map((_, i) => i) : [Math.min(o.cual, lista.length - 1)];
-        const n = Math.round((o.grande ? 1700 : 900) / Math.sqrt(cuales.length));
-        const P_ = [];
-        cuales.forEach((i, c) => nube3D(tipo, i, n).forEach(p => { const q = proy(p[0], p[1], p[2], Rm); P_.push([q[0], q[1], q[2], q[3], cuales.length > 1 ? c % 3 : 0, p[3], Math.hypot(p[0], p[1], p[2])]); }));
+        // Cada punto es un destello: el electrón aparece ahí, se apaga y aparece en otro sitio.
+        // No hay puntos fijos ni trayectoria: cada destello se sortea de nuevo con la probabilidad del orbital.
+        const n = Math.round((o.grande ? 2400 : 1100) / cuales.length), VIDA = 2.6, P_ = [];
+        cuales.forEach((i, c) => {
+            const pozo = nube3D(sb, i), col = cuales.length > 1 ? c % 3 : 0;
+            for (let j = 0; j < n; j++) {
+                const fase = (j * 0.61803398875) % 1, tt = MOV_REDUCIDO ? fase * 0.6 + 0.2 : tm / VIDA + fase, gen_ = Math.floor(tt), edad = tt - gen_;
+                const p = pozo[(j * 7919 + gen_ * 104729) % pozo.length], q = proy(p[0], p[1], p[2], Rm);
+                // aparece de golpe (destello) y se apaga poco a poco
+                const brillo = edad < 0.025 ? 1.5 : Math.pow(1 - edad, 1.3);
+                P_.push([q[0], q[1], q[2], q[3], col, brillo, p[3], edad < 0.025]);
+            }
+        });
         P_.sort((a, b) => a[2] - b[2]);
         let nucleo = false;
         const a0 = ctx.globalAlpha, pintaNucleo = () => { ctx.globalAlpha = a0; circ_(0, 0, 8 * k, { f: CO.nucleo, op: 0.28 }); circ_(0, 0, 4.5 * k, { f: CO.nucleo, s: INK, sw: 1.5 }); nucleo = true; };
@@ -355,8 +381,8 @@ function dibujarModelo(cx, cy, r, sb, o = {}) {
         ctx.save(); ctx.globalCompositeOperation = 'lighter';
         for (let i = 0; i < P_.length; i += 2) {
             const p = P_[i], t = TINTES_ORB[p[4]];
-            if (p[6] > 0.7) continue;
-            ctx.globalAlpha = a0 * 0.05 * (0.5 + (p[2] + 1) / 2);
+            if (p[6] > 0.8) continue;
+            ctx.globalAlpha = a0 * 0.05 * Math.min(1, p[5]) * (0.5 + (p[2] + 1) / 2);
             ctx.fillStyle = `rgb(${t[0]},${t[1]},${t[2]})`;
             ctx.beginPath(); ctx.arc(p[0], p[1], 7.5 * p[3] * k, 0, 6.2832); ctx.fill();
         }
@@ -364,10 +390,10 @@ function dibujarModelo(cx, cy, r, sb, o = {}) {
         // 2) los puntos, de atrás adelante
         P_.forEach(p => {
             if (!nucleo && p[2] > 0) pintaNucleo();
-            const t = TINTES_ORB[p[4]], luz = (p[2] + 1) / 2, parp = MOV_REDUCIDO ? 0.9 : 0.72 + 0.28 * Math.sin(tm * 2.2 + p[5]);
-            ctx.globalAlpha = a0 * (0.25 + 0.75 * luz) * parp;
+            const t = TINTES_ORB[p[4]], luz = p[7] ? 1 : (p[2] + 1) / 2;
+            ctx.globalAlpha = a0 * Math.min(1, (0.3 + 0.7 * luz) * p[5]);
             ctx.fillStyle = `rgb(${Math.round(t[0] + (255 - t[0]) * luz * 0.6)},${Math.round(t[1] + (255 - t[1]) * luz * 0.6)},${Math.round(t[2] + (255 - t[2]) * luz * 0.35)})`;
-            const rr = (0.9 + 0.9 * luz) * p[3] * (o.grande ? 1.7 : 1);
+            const rr = (0.9 + 0.9 * luz) * p[3] * (o.grande ? 1.7 : 1) * (p[7] ? 1.6 : 1);
             ctx.beginPath(); ctx.arc(p[0], p[1], rr, 0, 6.2832); ctx.fill();
         });
         if (!nucleo) pintaNucleo();
@@ -388,8 +414,8 @@ function dibujarModelo(cx, cy, r, sb, o = {}) {
 function rotuloModelo(cx, y, w, sb, fs = 15.5) {
     if (sombra()) forma(R(cx - w / 2 + 2, y + 3, w, 48, 16), { f: INK });
     forma(R(cx - w / 2, y, w, 48, 16), { f: OSC() ? '#0f2c45' : THEME.panelBg, s: OSC() ? CO.cyan : THEME.accent, sw: 1.8 });
-    T(cx, y + 20, sb ? i18n.t('Orbital {o}: nube del electrón', { o: sb }) : i18n.t('Orbital: nube del electrón'), { fs, w: 700, a: 'middle', c: THEME.text });
-    T(cx, y + 40, i18n.t('más puntos = más probable'), { fs, w: 700, a: 'middle', c: THEME.text });
+    T(cx, y + 20, sb ? i18n.t('El electrón del {o} aparece', { o: sb }) : i18n.t('El electrón aparece'), { fs, w: 700, a: 'middle', c: THEME.text });
+    T(cx, y + 40, i18n.t('más donde hay más destellos'), { fs, w: 700, a: 'middle', c: THEME.text });
 }
 
 // ═════════ DIAGRAMA DE MOELLER (papel) ═════════

@@ -76,13 +76,13 @@ function geomTabla(movil, y) {
 }
 function retEscritorio() {
     return { W: 1330, H: 680, movil: false, E: geomEscalera(false), T: geomTabla(false),
-        panel: { x: 436, y: 436, w: 414, h: 244 }, modelo: { cx: 978, cy: 538, r: 86, capY: 632, capW: 224, bx: [858, 1062], by: 446 },
+        panel: { x: 436, y: 436, w: 414, h: 244 }, modelo: { cx: 978, cy: 538, r: 86, capY: 632, capW: 232, bx: [858, 1062], by: 446 },
         moeller: { x: 1108, y: 436, w: 222, h: 244, dx: 48, dy: 27 } };
 }
 function retMovil() {
     const E1 = geomEscalera(true), yP = E1.h + 16, yT = yP + 250 + 16, yM = yT + 352 + 16;
     return { W: 370, H: yM + 292, movil: true, E: E1, T: geomTabla(true, yT),
-        panel: { x: 0, y: yP, w: 370, h: 250 }, modelo: { cx: 88, cy: yM + 96, r: 72, capY: yM + 190, capW: 172, fs: 13.5, bx: [4, 140], by: yM + 250 },
+        panel: { x: 0, y: yP, w: 370, h: 250 }, modelo: { cx: 92, cy: yM + 96, r: 72, capY: yM + 190, capW: 184, fs: 13, bx: [4, 140], by: yM + 250 },
         moeller: { x: 188, y: yM, w: 182, h: 250, dx: 38, dy: 27 } };
 }
 function colocarMandos() {
