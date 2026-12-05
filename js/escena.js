@@ -111,7 +111,9 @@ function colocarMandos() {
 }
 
 // ═════════ ESTADOS Y PASOS ═════════
-const cfgDe = (Z, q) => configIon(Z, q);
+// Átomo neutro: la configuración que da el diagrama de Moeller (la que se explica en clase y sitúa
+// al elemento en la tabla); la real de las excepciones se enseña en pequeño en el panel. Iones: la real.
+const cfgDe = (Z, q) => q ? configIon(Z, q) : moeller(Z);
 function diffMovs(A, B) {
     const neg = [], pos_ = [];
     ORDEN.forEach(sb => { const d = (B[sb] || 0) - (A[sb] || 0); for (let k = 0; k < Math.abs(d); k++) (d > 0 ? pos_ : neg).push(sb); });
@@ -202,7 +204,6 @@ function llegar(p, intermedio) {
 }
 function selloDe(Z) {
     if (Z === 19) return { t: i18n.t('¡4s ANTES QUE 3d!'), sub: i18n.t('en el potasio, 4s tiene menos energía') };
-    if (EXCEPCIONES[Z]) return { t: i18n.t('¡EXCEPCIÓN!'), sub: i18n.t('Moeller predice {p}', { p: cfgCorta(prediccion(Z)) }) };
     if (GASES_NOBLES.includes(Z)) return { t: i18n.t('¡GAS NOBLE!'), sub: Z === 2 ? i18n.t('el 1s está lleno') : i18n.t('el {s} está lleno', { s: subDeMoeller(Z) }) };
     if (Z === 21 || Z === 39) return { t: i18n.t('¡EMPIEZA EL BLOQUE d!'), sub: i18n.t('en {a} {n}, tras llenar el {s}', { a: art(Z), n: nombre(Z), s: Z === 21 ? '4s' : '5s' }) };
     return null;
@@ -486,7 +487,7 @@ function mensajeNeutro(Z) {
     if (EXCEPCIONES[Z]) {
         const raz = { 24: 'media capa d llena es más estable', 42: 'media capa d llena es más estable', 29: 'la capa d llena es más estable', 47: 'la capa d llena es más estable', 79: 'la capa d llena es más estable', 46: 'el 4d lleno es más estable', 64: 'media capa f llena es más estable', 103: 'dato previsto, aún sin medir del todo' }[Z]
             || (Z > 56 ? 'el f y el d tienen energías muy parecidas' : 'el s y el d tienen energías muy parecidas');
-        return i18n.t('Moeller predice {p}, pero {a} {n} real es {r}: {x}.', { p: cfgCorta(prediccion(Z)), a: art(Z), n: nm, r: cfgCorta(real(Z)), x: i18n.t(raz) });
+        return i18n.t('Así lo predice Moeller y así se sitúa en la tabla. En el átomo real cambia: {x}.', { x: i18n.t(raz) });
     }
     if (Z >= PREVISTA_DESDE) return i18n.t('Configuración prevista: {a} {n} dura fracciones de segundo y no se ha podido medir. Sigue el orden de Moeller.', { a: art(Z), n: nm });
     if (Z === 1) return i18n.t('Un solo electrón, en el 1s: el hueco de menor energía. El hidrógeno va en el grupo 1, pero no es un metal alcalino.');
@@ -549,8 +550,12 @@ function estadoPanel() {
         return e;
     }
     e.msg = mensajeNeutro(Z); e.k = 'z' + Z + S.vista;
+    if (EXCEPCIONES[Z]) {                    // en pequeño, la configuración real
+        const cr = configNeutra(Z), nr = nucleoNoble(cr), lr = listaCfg(cr);
+        e.linea2 = i18n.t('excepción · átomo real: {r}', { r: nr ? '[' + SIM[nr - 1] + '] ' + cfgCorta(lr.filter(([sb]) => !(sb in configNeutra(nr)))) : cfgCorta(lr) });
+        e.col2 = OSC() ? CO.cam : THEME.change; e.exc = true;
+    }
     if (Z === 19) { e.tag = i18n.t('NUEVO PERIODO · BLOQUE s'); e.col = cam; }
-    else if (EXCEPCIONES[Z]) { e.tag = i18n.t('EXCEPCIÓN · BLOQUE {b}', { b }); e.col = cam; e.marca = OSC() ? CO.cam : '#8a5a00'; }
     else if (GASES_NOBLES.includes(Z) && Z > 2) { e.tag = i18n.t('GAS NOBLE · PERIODO {p}', { p: per }); e.col = cam; }
     else if (Z === 21 || Z === 39) { e.tag = i18n.t('EMPIEZA EL BLOQUE d'); e.col = cam; }
     else {
@@ -627,7 +632,7 @@ function dibujarPanel() {
             const core = e.abrev.match(/^\[(\w+)\]/)[1], z0 = SIM.indexOf(core) + 1, cg = configNeutra(z0);
             lista = [['[' + core + ']', '']].concat(e.lista.filter(([sb]) => !(sb in cg)));
             wc = anchoCfg(lista, fs);
-            linea2 = i18n.t('por capas: {c}', { c: porCapas(S.modo === 'coloca' ? cfgColocada() : cfgDe(e.Z, e.Z - e.ne)).join(' · ') });
+            if (!e.exc) linea2 = i18n.t('por capas: {c}', { c: porCapas(S.modo === 'coloca' ? cfgColocada() : cfgDe(e.Z, e.Z - e.ne)).join(' · ') });
             if (wc + w2 + 14 > ancho_) tag2Arriba = tw + w2 + 14 <= ancho_;
         }
     }
@@ -637,7 +642,7 @@ function dibujarPanel() {
     if (e.tag2 && ficha) T(xt + 4, P_.y + 64, e.tag2, { fs: 15, w: 600, c: THEME.textDim, sys: true });
     else if (e.tag2) T(xr, tag2Arriba ? P_.y + 41 : y0 - 2, e.tag2, { fs: 15, w: 600, c: THEME.textDim, a: 'end', sys: true });
     const l2 = partir(linea2, ancho_, { fs: m ? 15.5 : 17, w: 600 });
-    l2.slice(0, 2).forEach((t, i) => T(px, P_.y + 124 + dy + i * 21, t, { fs: m ? 15.5 : 17, w: 600, c: THEME.textDim }));
+    l2.slice(0, 2).forEach((t, i) => T(px, P_.y + 124 + dy + i * 21, t, { fs: m ? 15.5 : 17, w: 600, c: e.col2 || THEME.textDim }));
     const ly = P_.y + 140 + dy + (l2.length > 1 ? 21 : 0);
     forma(`M${px} ${ly}H${xr}`, { s: THEME.linea, sw: 1.4 });
     const fsM = m ? 16.5 : 18, lead = m ? 23 : 24, lin = partir(e.msg, ancho_, { fs: fsM, w: 500 });
@@ -871,10 +876,10 @@ function escribirFrase() {
         const Z = S.vZ, q = S.vq;
         if (!Z) { a = i18n.t('Átomo vacío: añade electrones de uno en uno'); b = i18n.t('cada uno entra en el hueco libre de menor energía'); }
         else if (q) { a = i18n.t('El ion {i} tiene {n} electrones: {a} {m} ha {v} {k}', { i: SIM[Z - 1] + cargaSup(q), n: Z - q, a: art(Z), m: nombre(Z), v: q > 0 ? i18n.t('perdido') : i18n.t('ganado'), k: Math.abs(q) }); b = q > 0 ? i18n.t('al quitar electrones salen primero los de la capa más externa') : i18n.t('el que llega entra en el hueco libre de menor energía'); }
-        else { a = i18n.t('{A} {n} tiene {z} electrones: ocupan los subniveles de menor a mayor energía', { A: art(Z) === 'la' ? 'La' : 'El', n: nombre(Z), z: Z }); b = i18n.t('la tabla sigue el mismo orden: cada periodo empieza al estrenar un subnivel s'); }
+        else { a = i18n.t('{A} {n} tiene {z} electrones: ocupan los subniveles de menor a mayor energía', { A: art(Z) === 'la' ? 'La' : 'El', n: nombre(Z), z: Z }); b = ''; }
         if (av) b = av;
     }
-    const h = `<strong>${a}</strong><br><em>${b}</em>`;
+    const h = b ? `<strong>${a}</strong><br><em>${b}</em>` : `<strong>${a}</strong>`;
     if (h !== fraseHecha) { $('frase').innerHTML = h; fraseHecha = h; }
 }
 function cambiarModo(m, zReto) {
