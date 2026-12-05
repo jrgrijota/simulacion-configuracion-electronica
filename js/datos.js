@@ -99,7 +99,7 @@ const igualCfg = (a, b) => ORDEN.every(sb => (a[sb] || 0) === (b[sb] || 0));
 function pos(Z) {
     if (Z === 1) return [1, 1]; if (Z === 2) return [1, 18];
     const P = [[3, 10, 2], [11, 18, 3], [19, 36, 4], [37, 54, 5]];
-    for (const [a, b, p] of P) if (Z >= a && Z <= b) { const i = Z - a; if (p <= 3) return [p, i < 2 ? i + 1 : i + 10]; return [p, i + 1]; }
+    for (const [a, b, p] of P) if (Z >= a && Z <= b) { const i = Z - a; if (p <= 3) return [p, i < 2 ? i + 1 : i + 11]; return [p, i + 1]; }
     for (const [a, p] of [[55, 6], [87, 7]]) {
         if (Z < a || Z > a + 31) continue;
         const i = Z - a;
