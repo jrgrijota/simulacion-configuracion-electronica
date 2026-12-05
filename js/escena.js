@@ -36,6 +36,7 @@ const S = {
     col: null,                      // «Colócalos tú»
     despl: 0,                       // filas que se ha bajado (+) o subido (−) la escalera a mano
     hoverZ: null,
+    mod: { yaw: -0.6, pitch: 0.32, cual: 0, tipo: null, grande: false, quieto: 0, arr: null },   // modelo 3D
     tm: 0,
 };
 
@@ -75,13 +76,13 @@ function geomTabla(movil, y) {
 }
 function retEscritorio() {
     return { W: 1330, H: 680, movil: false, E: geomEscalera(false), T: geomTabla(false),
-        panel: { x: 436, y: 436, w: 414, h: 244 }, modelo: { cx: 978, cy: 538, r: 86, capY: 632, capW: 224 },
+        panel: { x: 436, y: 436, w: 414, h: 244 }, modelo: { cx: 978, cy: 538, r: 86, capY: 632, capW: 224, bx: [858, 1062], by: 446 },
         moeller: { x: 1108, y: 436, w: 222, h: 244, dx: 48, dy: 27 } };
 }
 function retMovil() {
     const E1 = geomEscalera(true), yP = E1.h + 16, yT = yP + 250 + 16, yM = yT + 352 + 16;
-    return { W: 370, H: yM + 256, movil: true, E: E1, T: geomTabla(true, yT),
-        panel: { x: 0, y: yP, w: 370, h: 250 }, modelo: { cx: 88, cy: yM + 96, r: 72, capY: yM + 190, capW: 172, fs: 13.5 },
+    return { W: 370, H: yM + 292, movil: true, E: E1, T: geomTabla(true, yT),
+        panel: { x: 0, y: yP, w: 370, h: 250 }, modelo: { cx: 88, cy: yM + 96, r: 72, capY: yM + 190, capW: 172, fs: 13.5, bx: [4, 140], by: yM + 250 },
         moeller: { x: 188, y: yM, w: 182, h: 250, dx: 38, dy: 27 } };
 }
 function colocarMandos() {
@@ -92,6 +93,7 @@ function colocarMandos() {
     colocarSobreLienzo($('mandos-coloca'), m ? { x: 16, y: sep + 48, w: 338 } : { x: 22, y: sep + 50, w: 376 }, CV_W, CV_H);
     colocarRejilla();
     colocarCajas();
+    colocarModelo();
     const EG_ = LAY.E, xe = EG_.w - (m ? 92 : 98);
     colocarSobreLienzo($('esc-arriba'), { x: xe, y: 12 }, CV_W, CV_H);
     colocarSobreLienzo($('esc-abajo'), { x: xe + 42, y: 12 }, CV_W, CV_H);
@@ -694,12 +696,78 @@ function hastaMoeller() {
     const Z = pasoLento() ? S.paso.Z : S.vZ, q = pasoLento() ? S.paso.q : S.vq;
     return Z - q > 0 ? subDeMoeller(Z - q) : null;
 }
+// Dónde está el modelo: en su sitio o agrandado en el centro
+function geomModelo() {
+    const M = LAY.modelo;
+    if (!S.mod.grande) return M;
+    if (LAY.movil) { const r = 168, cy = M.cy - 150; return { cx: 185, cy, r, capY: cy + r + 14, capW: 230, fs: 15, bx: [8, 326], by: cy - r - 6, grande: true }; }
+    return { cx: 883, cy: 318, r: 262, capY: 600, capW: 300, fs: 17, bx: [600, 1130], by: 50, grande: true };
+}
 function dibujarModeloYMoeller() {
-    const M = LAY.modelo, sb = subModelo();
-    dibujarModelo(M.cx, M.cy, M.r, sb);
-    rotuloModelo(M.cx, M.capY, M.capW, sb, M.fs);
-    const Mo = LAY.moeller;
+    const sb = subModelo(), Mo = LAY.moeller, m = S.mod, tipo = sb ? sb[1] : null;
+    if (tipo !== m.tipo) { m.tipo = tipo; m.cual = 0; actualizarModeloUI(); }
+    if (!m.arr && !MOV_REDUCIDO && millis() > m.quieto) m.yaw += Math.min(0.1, deltaTime / 1000) * 0.32;
     dibujarMoeller(Mo.x, Mo.y, Mo.w, Mo.h, hastaMoeller(), { dx: Mo.dx, dy: Mo.dy });
+    if (!m.grande) pintarModelo(sb);
+}
+function pintarModelo(sb) {
+    const M = geomModelo(), m = S.mod;
+    if (m.grande) forma(R(0, 0, CV_W, CV_H, 0), { f: '#06121e', op: 0.72 });
+    dibujarModelo(M.cx, M.cy, M.r, sb, { yaw: m.yaw, pitch: m.pitch, cual: m.cual, grande: m.grande });
+    rotuloModelo(M.cx, M.capY, M.capW, sb, M.fs);
+}
+function colocarModelo() {
+    if (!LAY) return;
+    const M = geomModelo();
+    colocarSobreLienzo($('mod-zona'), { x: M.cx - M.r, y: M.cy - M.r, w: 2 * M.r }, CV_W, CV_H);
+    $('mod-zona').style.height = (100 * 2 * M.r / CV_H) + '%';
+    colocarSobreLienzo($('mod-otro'), { x: M.bx[0], y: M.by }, CV_W, CV_H);
+    colocarSobreLienzo($('mod-zoom'), { x: M.bx[1], y: M.by }, CV_W, CV_H);
+    actualizarModeloUI();
+}
+function actualizarModeloUI() {
+    const m = S.mod, z = $('mod-zoom'), o = $('mod-otro'); if (!z) return;
+    $('mod-velo').hidden = !m.grande;
+    z.textContent = m.grande ? '✕' : '⤢';
+    z.setAttribute('aria-label', m.grande ? i18n.t('Cerrar el modelo ampliado') : i18n.t('Agrandar el modelo'));
+    z.title = z.getAttribute('aria-label');
+    o.disabled = !m.tipo || m.tipo === 's';
+    o.textContent = m.grande || LAY.movil ? i18n.t('otro orbital ▸') : '▸';
+    o.style.padding = m.grande || LAY.movil ? '0 10px' : '';
+    [$('mod-zona'), o, z].forEach(e => { e.style.zIndex = m.grande ? 6 : ''; });
+    $('mod-velo').style.zIndex = m.grande ? 5 : '';
+}
+function agrandarModelo(si) { S.mod.grande = si; colocarModelo(); }
+function otroOrbital() {
+    const m = S.mod; if (!m.tipo || m.tipo === 's') return;
+    const n = NORB[m.tipo];
+    m.cual = m.tipo === 'p' ? (m.cual + 2) % (n + 1) - 1 : (m.cual + 1) % n;     // p: px → py → pz → los tres juntos
+    const t = m.cual < 0 ? i18n.t('los {n} orbitales {t}', { n, t: m.tipo }) : i18n.t('{o} · {i} de {n}', { o: ORBITALES[m.tipo][m.cual][0], i: m.cual + 1, n });
+    anunciar({ tag: 'orb-' + Date.now(), txt: t });
+}
+function iniciarModelo() {
+    const z = $('mod-zona'), m = S.mod;
+    z.addEventListener('pointerdown', (e) => { m.arr = { x: e.clientX, y: e.clientY }; try { z.setPointerCapture(e.pointerId); } catch (err) { /* nada */ } });
+    z.addEventListener('pointermove', (e) => {
+        if (!m.arr) return;
+        const k = 2.6 / Math.max(80, z.getBoundingClientRect().width);
+        m.yaw -= (e.clientX - m.arr.x) * k; m.pitch = Math.max(-1.45, Math.min(1.45, m.pitch + (e.clientY - m.arr.y) * k));
+        m.arr = { x: e.clientX, y: e.clientY };
+    });
+    const soltar = () => { if (m.arr) { m.arr = null; m.quieto = millis() + 5000; } };
+    z.addEventListener('pointerup', soltar); z.addEventListener('pointercancel', soltar);
+    z.addEventListener('dblclick', () => agrandarModelo(!m.grande));
+    z.addEventListener('keydown', (e) => {
+        const d = { ArrowLeft: [0.2, 0], ArrowRight: [-0.2, 0], ArrowUp: [0, -0.15], ArrowDown: [0, 0.15] }[e.key];
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); otroOrbital(); return; }
+        if (!d) return;
+        e.preventDefault(); e.stopPropagation();
+        m.yaw += d[0]; m.pitch = Math.max(-1.45, Math.min(1.45, m.pitch + d[1])); m.quieto = millis() + 5000;
+    });
+    $('mod-otro').addEventListener('click', otroOrbital);
+    $('mod-zoom').addEventListener('click', () => agrandarModelo(!m.grande));
+    $('mod-velo').addEventListener('click', () => agrandarModelo(false));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && m.grande) agrandarModelo(false); });
 }
 function dibujarSello() {
     const s = S.sello; if (!s) return;
@@ -748,6 +816,7 @@ function draw() {
     dibujarPanel();
     dibujarModeloYMoeller();
     dibujarSello();
+    if (S.mod.grande) pintarModelo(subModelo());
     escribirFrase();
 }
 
@@ -922,6 +991,7 @@ function iniciarEventos() {
     $('btn-quitar').addEventListener('click', () => irA(S.Z - 1, 0));
     $('btn-mas').addEventListener('click', () => irA(S.Z, S.q - 1));
     $('btn-menos').addEventListener('click', () => irA(S.Z, S.q + 1));
+    iniciarModelo();
     $('esc-arriba').addEventListener('click', () => moverEscalera(-2));
     $('esc-abajo').addEventListener('click', () => moverEscalera(2));
     $('esc-volver').addEventListener('click', () => { S.despl = 0; });
@@ -944,7 +1014,7 @@ function iniciarEventos() {
     iniciarPopover('btn-ayuda', 'panel-ayuda');
     document.querySelectorAll('[data-reenvia]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); $(b.dataset.reenvia).click(); }));
     iniciarEnlaceClase({ ruta: 'configuracion-electronica', parametros: parametrosClase, nota: notaClase });
-    ayudaTeclado('panel-ayuda', [i18n.t('← →: elemento anterior o siguiente'), i18n.t('+ y −: ganar o perder un electrón (ion)'), i18n.t('▲ ▼ o la rueda del ratón: subir y bajar por la escalera'), i18n.t('En la tabla: flechas para moverse e Intro para elegir'), i18n.t('En «Colócalos tú»: Tab entre cajas y espacio para cambiar')]);
+    ayudaTeclado('panel-ayuda', [i18n.t('← →: elemento anterior o siguiente'), i18n.t('+ y −: ganar o perder un electrón (ion)'), i18n.t('▲ ▼ o la rueda del ratón: subir y bajar por la escalera'), i18n.t('Modelo 3D: arrástralo o usa las flechas para girarlo; doble clic o ⤢ para agrandarlo'), i18n.t('En la tabla: flechas para moverse e Intro para elegir'), i18n.t('En «Colócalos tú»: Tab entre cajas y espacio para cambiar')]);
     document.addEventListener('keydown', (e) => {
         if (e.ctrlKey || e.metaKey || e.altKey || focoEscribe(e)) return;
         if (e.target.closest('input, select, textarea, [role="radiogroup"], [role="tablist"], #rejilla')) return;

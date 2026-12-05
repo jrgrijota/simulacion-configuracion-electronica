@@ -113,7 +113,6 @@
                         <button type="button" id="btn-mas" class="boton-suelto boton-ion" aria-label="Añadir un electrón: anión" title="Añadir un electrón (+)">+ e⁻</button>
                         <span id="txt-carga" class="txt-carga" aria-live="polite">carga 0 · átomo neutro</span>
                     </div>
-                    <p class="nota-mando solo-ancho">o toca un elemento · teclado: ← → + −</p>
                 </div>
                 <!-- Mandos de «Colócalos tú» -->
                 <div id="mandos-coloca" class="mandos-lienzo mandos-conf solo-coloca">
@@ -123,6 +122,11 @@
                     </div>
                     <p class="nota-mando">toca una caja: vacía → ↑ → ↑↓ → vacía</p>
                 </div>
+                <!-- Modelo 3D del orbital: se gira arrastrando o con las flechas, y se agranda -->
+                <button type="button" id="mod-velo" class="mod-velo" aria-label="Cerrar el modelo ampliado" tabindex="-1" hidden></button>
+                <div id="mod-zona" class="mod-zona" tabindex="0" role="img" aria-label="Modelo en 3D del orbital. Arrastra o usa las flechas para girarlo."></div>
+                <button type="button" id="mod-otro" class="boton-zoom boton-esc" aria-label="Ver otro orbital del subnivel" title="Ver otro orbital del subnivel">▸</button>
+                <button type="button" id="mod-zoom" class="boton-zoom boton-esc" aria-label="Agrandar el modelo" title="Agrandar el modelo">⤢</button>
                 <!-- Subir y bajar la escalera de energía -->
                 <button type="button" id="esc-arriba" class="boton-zoom boton-esc" aria-label="Subir por la escalera: ver subniveles de más energía" title="Ver más arriba">▲</button>
                 <button type="button" id="esc-abajo" class="boton-zoom boton-esc" aria-label="Bajar por la escalera: ver subniveles de menos energía" title="Ver más abajo">▼</button>

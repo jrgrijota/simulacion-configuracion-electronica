@@ -296,91 +296,100 @@ function dibujarTabla(TG, o) {
 // probable encontrar al electrón (esfera en s, dos lóbulos en p, cuatro en d, seis en f),
 // con volumen (luz arriba a la izquierda) y, encima, la nube de puntos, que centellea:
 // cada punto es un sitio donde podría encontrarse el electrón. Crece con n (3p > 2p).
-const NUBES = {}, NUBE_IMG = {};
-const radioOrbital = (sb, r) => r * Math.min(0.97, 0.56 + 0.062 * nDe(sb));
-// Densidad de la nube en un corte por el núcleo (x, y de −1 a 1). Solo la forma:
-// s, una bola; p, dos lóbulos; d, cuatro; f, seis. Más densa donde es más probable hallar el electrón.
-function densidadNube(tipo, x, y) {
-    const d = Math.hypot(x, y); if (d >= 1) return 0;
-    const borde = 1 - Math.pow(d, 8);
-    if (tipo === 's') return Math.exp(-3.0 * d) * borde;
-    const l = L_DE[tipo], th = Math.atan2(x, -y);
-    const ang = Math.pow(tipo === 'd' ? Math.sin(l * th) : Math.cos(l * th), 2);
-    const u = d / 0.5, rad = Math.pow(u * u * Math.exp(2 * (1 - u)), 1.7);
-    return ang * rad * borde;
-}
-// La nube como imagen (se calcula una vez por forma y tamaño): densidad con grano y la línea de contorno
-function imagenNube(tipo, Rm) {
-    const N = Math.round(Rm) * 4, k = tipo + N;
-    if (NUBE_IMG[k]) return NUBE_IMG[k];
-    const c = document.createElement('canvas'); c.width = c.height = N;
-    const g = c.getContext('2d'), im = g.createImageData(N, N), px = im.data, R_ = gen(97 + L_DE[tipo]);
-    const iso = tipo === 's' ? 0.085 : 0.2;
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-        const x = (i + 0.5) / N * 2 - 1, y = (j + 0.5) / N * 2 - 1, ro = densidadNube(tipo, x, y), o = (j * N + i) * 4;
-        if (ro <= 0.004) continue;
-        const t = Math.min(1, Math.pow(ro, 0.7)), cont = Math.exp(-Math.pow((ro - iso) / (iso * 0.16), 2));
-        const grano = 0.8 + 0.4 * R_();
-        px[o] = 70 + 170 * t + 40 * cont; px[o + 1] = 140 + 108 * t + 40 * cont; px[o + 2] = 238 + 17 * t;
-        px[o + 3] = 255 * Math.min(1, (0.08 + 1.1 * t) * grano + 0.5 * cont);
-    }
-    g.putImageData(im, 0, 0);
-    NUBE_IMG[k] = c;
-    return c;
-}
-function nubePuntos(tipo, Rm) {
-    const k = tipo + Math.round(Rm);
+// Modelo en 3D: cada orbital es una nube de puntos (cada punto, un sitio donde podría
+// encontrarse el electrón; más puntos donde es más probable). Solo la forma: s, una bola;
+// p, dos lóbulos (tres orientaciones); d, cinco orbitales; f, siete. Se gira y se agranda.
+const ORBITALES = {
+    s: [['s', () => 1]],
+    p: [['px', (x) => x], ['py', (x, y) => y], ['pz', (x, y, z) => z]],
+    d: [['d(xy)', (x, y) => x * y], ['d(xz)', (x, y, z) => x * z], ['d(yz)', (x, y, z) => y * z], ['d(x²−y²)', (x, y) => (x * x - y * y) / 2], ['d(z²)', (x, y, z) => (3 * z * z - 1) / 4]],
+    f: [['f(z³)', (x, y, z) => z * (5 * z * z - 3)], ['f(xz²)', (x, y, z) => x * (5 * z * z - 1)], ['f(yz²)', (x, y, z) => y * (5 * z * z - 1)], ['f(xyz)', (x, y, z) => x * y * z],
+        ['f(z(x²−y²))', (x, y, z) => z * (x * x - y * y)], ['f(x(x²−3y²))', (x, y) => x * (x * x - 3 * y * y)], ['f(y(3x²−y²))', (x, y) => y * (3 * x * x - y * y)]],
+};
+const TINTES_ORB = [[108, 184, 255], [255, 150, 205], [196, 236, 110]];
+const NUBES = {};
+const radioOrbital = (sb, r) => r * Math.min(1, 0.74 + 0.04 * nDe(sb));
+function nube3D(tipo, i, n) {
+    const k = tipo + i + '_' + n;
     if (NUBES[k]) return NUBES[k];
-    const R_ = gen({ s: 11, p: 8, d: 26, f: 58 }[tipo]), grupos = Array.from({ length: 6 }, () => new Path2D());
-    let n = 0, it = 0;
-    while (n < 300 && it < 60000) {
-        it++;
-        const x = R_() * 2 - 1, y = R_() * 2 - 1;
-        if (R_() < densidadNube(tipo, x, y) * 0.9) { const rr = 0.8 + R_() * 0.8, g = grupos[n % 6]; g.moveTo(x * Rm + rr, y * Rm); g.arc(x * Rm, y * Rm, rr, 0, Math.PI * 2); n++; }
+    const R_ = gen(31 + L_DE[tipo] * 17 + i * 5), fn = ORBITALES[tipo][i][1], pts = [];
+    const dir = () => { const z = R_() * 2 - 1, a = R_() * Math.PI * 2, h = Math.sqrt(1 - z * z); return [h * Math.cos(a), h * Math.sin(a), z]; };
+    let mx = 0; for (let j = 0; j < 3000; j++) { const d = dir(); mx = Math.max(mx, Math.abs(fn(d[0], d[1], d[2]))); }
+    let it = 0;
+    while (pts.length < n && it++ < 200000) {
+        const d = dir(), a = fn(d[0], d[1], d[2]) / mx;
+        if (R_() > a * a * a * a) continue;
+        const r = tipo === 's' ? Math.min(0.97, -Math.log(1 - R_() * 0.96) / 3.0) : 0.2 + 0.78 * (R_() + R_() + R_()) / 3;
+        pts.push([d[0] * r, d[1] * r, d[2] * r, R_() * 6.28]);
     }
-    NUBES[k] = grupos;
-    return grupos;
+    NUBES[k] = pts;
+    return pts;
 }
-function dibujarModelo(cx, cy, r, sb) {
+// o = { yaw, pitch, cual (−1: todos los del subnivel), grande }
+function dibujarModelo(cx, cy, r, sb, o = {}) {
     const tipo = sb ? sb[1] : null, ctx = cx2(), tm = (typeof millis === 'function' ? millis() : 0) / 1000;
+    const yaw = o.yaw || 0, pitch = o.pitch || 0, cy_ = Math.cos(yaw), sy_ = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const proy = (x, y, z, Rm) => {                 // z hacia arriba; giro en torno a z y cabeceo
+        const X = x * cy_ - y * sy_, Y = x * sy_ + y * cy_, d = Y * cp + z * sp, f = 1 / (1 - d * 0.22);
+        return [X * Rm * f, -(z * cp - Y * sp) * Rm * f, d, f];
+    };
     circ_(cx + 3, cy + 5, r + 5, { f: INK, op: 0.55 });
     circ_(cx, cy, r, { f: 'g:modBg' });
-    recortar(E(cx, cy, r - 2, r - 2), () => {
-        // ejes tenues: es una lámina de un modelo, no una foto
-        forma(`M${cx - r} ${cy}H${cx + r}M${cx} ${cy - r}V${cy + r}`, { s: '#5f86a8', sw: 1, dash: [3, 4], op: 0.45 });
-        if (tipo) grupo({ x: cx, y: cy }, () => {
-            const Rm = radioOrbital(sb, r - 4), late = MOV_REDUCIDO ? 1 : 1 + 0.018 * Math.sin(tm * 1.6);
-            const a0 = ctx.globalAlpha;
-            ctx.imageSmoothingEnabled = true;
-            // resplandor y nube
-            ctx.globalAlpha = a0 * 0.35; ctx.drawImage(imagenNube(tipo, Rm), -Rm * 1.12 * late, -Rm * 1.12 * late, Rm * 2.24 * late, Rm * 2.24 * late);
-            ctx.globalAlpha = a0; ctx.drawImage(imagenNube(tipo, Rm), -Rm * late, -Rm * late, Rm * 2 * late, Rm * 2 * late);
-            // los puntos centellean por grupos: el electrón puede estar en cualquiera
-            nubePuntos(tipo, Rm).forEach((g, k) => {
-                ctx.globalAlpha = a0 * (MOV_REDUCIDO ? 0.6 : 0.25 + 0.65 * (0.5 + 0.5 * Math.sin(tm * (1.3 + k * 0.37) + k * 1.9)));
-                ctx.fillStyle = '#ffffff'; ctx.fill(g);
-            });
-            ctx.globalAlpha = a0;
+    recortar(E(cx, cy, r - 2, r - 2), () => grupo({ x: cx, y: cy }, () => {
+        const Rm = radioOrbital(sb || '3s', r - 4), k = o.grande ? 1.9 : 1;
+        // ejes x, y, z
+        [['x', 1, 0, 0], ['y', 0, 1, 0], ['z', 0, 0, 1]].forEach(([n, x, y, z]) => {
+            const a = proy(-x * 1.36, -y * 1.36, -z * 1.36, r * 0.62), b = proy(x * 1.36, y * 1.36, z * 1.36, r * 0.62);
+            forma(`M${a[0]} ${a[1]}L${b[0]} ${b[1]}`, { s: '#7fa3c2', sw: 1.1 * k, dash: [3, 4], op: 0.55 });
+            T(b[0] * 0.97, b[1] * 0.97 + 4, n, { fs: o.grande ? 17 : 12.5, w: 600, a: 'middle', c: '#a9c6de', fija: true, sys: true });
         });
-        circ_(cx, cy, 8, { f: CO.nucleo, op: 0.28 });
-        circ_(cx, cy, 4.5, { f: CO.nucleo, s: INK, sw: 1.5 });
-    });
-    circ_(cx, cy, r, { s: INK, sw: 8 });
+        if (!tipo) return;
+        const lista = ORBITALES[tipo], cuales = o.cual == null || o.cual < 0 ? lista.map((_, i) => i) : [Math.min(o.cual, lista.length - 1)];
+        const n = Math.round((o.grande ? 1700 : 900) / Math.sqrt(cuales.length));
+        const P_ = [];
+        cuales.forEach((i, c) => nube3D(tipo, i, n).forEach(p => { const q = proy(p[0], p[1], p[2], Rm); P_.push([q[0], q[1], q[2], q[3], cuales.length > 1 ? c % 3 : 0, p[3], Math.hypot(p[0], p[1], p[2])]); }));
+        P_.sort((a, b) => a[2] - b[2]);
+        let nucleo = false;
+        const a0 = ctx.globalAlpha, pintaNucleo = () => { ctx.globalAlpha = a0; circ_(0, 0, 8 * k, { f: CO.nucleo, op: 0.28 }); circ_(0, 0, 4.5 * k, { f: CO.nucleo, s: INK, sw: 1.5 }); nucleo = true; };
+        // 1) el volumen de la nube: manchas grandes y tenues que se suman
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < P_.length; i += 2) {
+            const p = P_[i], t = TINTES_ORB[p[4]];
+            if (p[6] > 0.7) continue;
+            ctx.globalAlpha = a0 * 0.05 * (0.5 + (p[2] + 1) / 2);
+            ctx.fillStyle = `rgb(${t[0]},${t[1]},${t[2]})`;
+            ctx.beginPath(); ctx.arc(p[0], p[1], 7.5 * p[3] * k, 0, 6.2832); ctx.fill();
+        }
+        ctx.restore();
+        // 2) los puntos, de atrás adelante
+        P_.forEach(p => {
+            if (!nucleo && p[2] > 0) pintaNucleo();
+            const t = TINTES_ORB[p[4]], luz = (p[2] + 1) / 2, parp = MOV_REDUCIDO ? 0.9 : 0.72 + 0.28 * Math.sin(tm * 2.2 + p[5]);
+            ctx.globalAlpha = a0 * (0.25 + 0.75 * luz) * parp;
+            ctx.fillStyle = `rgb(${Math.round(t[0] + (255 - t[0]) * luz * 0.6)},${Math.round(t[1] + (255 - t[1]) * luz * 0.6)},${Math.round(t[2] + (255 - t[2]) * luz * 0.35)})`;
+            const rr = (0.9 + 0.9 * luz) * p[3] * (o.grande ? 1.7 : 1);
+            ctx.beginPath(); ctx.arc(p[0], p[1], rr, 0, 6.2832); ctx.fill();
+        });
+        if (!nucleo) pintaNucleo();
+        ctx.globalAlpha = a0;
+        circ_(0, 0, 3.6 * k, { f: CO.nucleo, op: 0.55 });      // el núcleo se adivina a través de la nube
+    }));
+    circ_(cx, cy, r, { s: INK, sw: o.grande ? 10 : 8 });
     forma(E(cx, cy, r + 6, r + 6), { s: CO.cyan, sw: 1.6, op: 0.7, dash: [6, 6] });
-    T(cx + 9, cy + 20, i18n.t('núcleo'), { fs: 13, w: 600, c: '#ffc2b8', borde: '#0d1824', bw: 4, sys: true, fija: true });
-    if (tipo) {                               // insignia: forma y cuántos orbitales tiene el subnivel
-        const n = NORB[tipo], t = n === 1 ? i18n.t('forma s · 1 orbital') : i18n.t('forma {t} · {n} orbitales', { t: tipo, n });
-        const w = ancho(t, 13.5, 700) + 22, col = BL[tipo];
-        forma(R(cx - w / 2 + 2, cy - r - 13, w, 26, 13), { f: INK });
-        forma(R(cx - w / 2, cy - r - 16, w, 26, 13), { f: col, s: INK, sw: 2.2 });
-        T(cx, cy - r + 2, t, { fs: 13.5, w: 700, a: 'middle', c: INK });
+    if (tipo) {                               // insignia: qué orbital del subnivel se ve
+        const lista = ORBITALES[tipo], n = lista.length, todos = o.cual == null || o.cual < 0;
+        const t = n === 1 ? i18n.t('orbital s · solo hay 1') : todos ? i18n.t('los {n} orbitales {t}', { n, t: tipo }) : i18n.t('{o} · {i} de {n}', { o: lista[Math.min(o.cual, n - 1)][0], i: Math.min(o.cual, n - 1) + 1, n });
+        const fs = o.grande ? 17 : 13.5, h = o.grande ? 32 : 26, w = ancho(t, fs, 700) + 24, col = BL[tipo];
+        forma(R(cx - w / 2 + 2, cy - r - h / 2 + 3, w, h, h / 2), { f: INK });
+        forma(R(cx - w / 2, cy - r - h / 2, w, h, h / 2), { f: col, s: INK, sw: 2.2 });
+        T(cx, cy - r + fs * 0.36, t, { fs, w: 700, a: 'middle', c: INK });
     }
 }
 function rotuloModelo(cx, y, w, sb, fs = 15.5) {
     if (sombra()) forma(R(cx - w / 2 + 2, y + 3, w, 48, 16), { f: INK });
     forma(R(cx - w / 2, y, w, 48, 16), { f: OSC() ? '#0f2c45' : THEME.panelBg, s: OSC() ? CO.cyan : THEME.accent, sw: 1.8 });
-    T(cx, y + 20, i18n.t('Modelo: así imaginamos'), { fs, w: 700, a: 'middle', c: THEME.text });
-    T(cx, y + 40, sb ? i18n.t('el orbital {o} (la nube)', { o: sb }) : i18n.t('un orbital (la nube)'), { fs, w: 700, a: 'middle', c: THEME.text });
+    T(cx, y + 20, sb ? i18n.t('Orbital {o}: nube del electrón', { o: sb }) : i18n.t('Orbital: nube del electrón'), { fs, w: 700, a: 'middle', c: THEME.text });
+    T(cx, y + 40, i18n.t('más puntos = más probable'), { fs, w: 700, a: 'middle', c: THEME.text });
 }
 
 // ═════════ DIAGRAMA DE MOELLER (papel) ═════════
