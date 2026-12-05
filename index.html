@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Configuración electrónica — Simulación interactiva</title>
+    <!-- Página pública de esta simulación: simulaciencia.es. Esta dirección (github.io) es la que carga la web dentro de un iframe; la canónica evita que los buscadores la indexen como página aparte. -->
+    <meta name="description" content="Los electrones suben por una escalera de energía y la tabla periódica se llena a la vez. Paso a paso con las reglas de menor energía, Hund y Pauli, iones, excepciones reales y diagrama de Moeller.">
+    <link rel="canonical" id="canonical" href="https://simulaciencia.es/simulaciones/configuracion-electronica/">
+    <script>(function(){var d={"en":"en/simulations/","ca":"ca/simulacions/","eu":"eu/simulazioak/","gl":"gl/simulacions/"}[new URLSearchParams(location.search).get('lang')];if(d)document.getElementById('canonical').href='https://simulaciencia.es/'+d+'configuracion-electronica/';})();</script>
+    <script src="js/i18n.js"></script>
+    <script src="js/vendor/p5.min.js"></script>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/estilo-juego.css">
+    <link rel="stylesheet" href="css/escena-comun.css">
+    <link rel="stylesheet" href="css/escena.css">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <script src="js/estadisticas.js" data-sim="sim-configuracion-electronica"></script>
+    <!-- Sello simulaciencia.es: en escritorio, js/escena.js lo gira en vertical a la derecha de la escena; en móvil queda abajo -->
+    <script src="js/sello.js" data-contenedor="main.simulation-panel" data-esquina="br" data-margen-derecho="14"></script>
+</head>
+<body class="modo-llenar">
+    <!-- Tema guardado, antes de pintar: Pizarra (oscuro) por defecto; ?tema=simulaciencia|claro|oscuro|contraste manda -->
+    <script>(function(){var t=null;try{t=localStorage.getItem('sim-configuracion-tema');}catch(e){}var q={simulaciencia:'marca',marca:'marca',claro:'light',contraste:'contrast',oscuro:'dark'}[new URLSearchParams(location.search).get('tema')];if(q)t=q;var c=document.body.classList;if(t==='marca')c.add('theme-light','theme-marca');else if(t==='light'||t==='contrast')c.add('theme-'+t);})();</script>
+
+    <!-- ── CABECERA COMÚN ─────────────────────────────────────── -->
+    <header class="barra-sup">
+        <div class="marca-sim">
+            <svg class="header-icon-svg" width="42" height="42" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="1.2" y="1.2" width="37.6" height="37.6" rx="11" fill="#1f5d8c" stroke="#071a2b" stroke-width="2.4"/><rect x="7" y="31" width="9" height="5" rx="2" fill="#cfdceb" stroke="#071a2b" stroke-width="1.4"/><rect x="7" y="22" width="26" height="6" rx="2" fill="#cfdceb" stroke="#071a2b" stroke-width="1.4"/><rect x="7" y="13" width="17" height="6" rx="2" fill="#cfdceb" stroke="#071a2b" stroke-width="1.4"/><path d="M30 17V5L26 9" fill="none" stroke="#071a2b" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 17V5L26 9" fill="none" stroke="#ffd84a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+
+            <h1>Configuración electrónica</h1>
+        </div>
+        <div class="carril modos" role="tablist" aria-label="Modo">
+            <button type="button" class="carril-btn" data-modo="llenar" role="tab" aria-selected="true">Llenar el átomo</button>
+            <button type="button" class="carril-btn" data-modo="coloca" role="tab" aria-selected="false">Colócalos tú</button>
+        </div>
+        <div class="botones-sup">
+            <button id="btn-enlace" type="button" class="boton-suelto boton-redondo" aria-expanded="false" title="Copia un enlace que abre la simulación tal como está ahora" aria-label="Enlace para clase"><span aria-hidden="true">🔗</span></button>
+            <button id="btn-ayuda" type="button" class="boton-suelto boton-redondo" aria-expanded="false" aria-controls="panel-ayuda" title="Cómo leer la escena" aria-label="Cómo leer la escena">?</button>
+            <button id="btn-retos" type="button" class="boton-suelto boton-retos" aria-expanded="false" aria-controls="panel-retos"><span aria-hidden="true">★</span> <span class="btn-retos-txt">Retos</span></button>
+            <button id="theme-btn" class="theme-btn" title="Ajustes" aria-label="Ajustes" aria-expanded="false">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.07-0.94l2.03-1.58
+                    c0.18-0.14,0.23-0.41,0.12-0.61l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96
+                    c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41h-3.84
+                    c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33
+                    c-0.22-0.08-0.47,0-0.59,0.22L2.74,8.87C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58
+                    C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.07,0.94l-2.03,1.58c-0.18,0.14-0.23,0.41-0.12,0.61
+                    l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94
+                    l0.36,2.54c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54
+                    c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32
+                    c0.12-0.22,0.07-0.47-0.12-0.61L19.14,12.94z
+                    M12,15.6c-1.98,0-3.6-1.62-3.6-3.6s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/>
+                </svg>
+            </button>
+            <div id="theme-panel" class="theme-panel" aria-hidden="true">
+                <label class="check-row" for="check-pantalla">
+                    <input type="checkbox" id="check-pantalla">
+                    <span>Pantalla completa</span>
+                </label>
+                <p class="theme-panel-title">Tema visual</p>
+                <div class="theme-options">
+                    <button class="theme-opt" data-theme="marca">
+                        <span class="theme-swatch marca-swatch"></span>SimulaCiencia
+                    </button>
+                    <button class="theme-opt active" data-theme="dark">
+                        <span class="theme-swatch dark-swatch"></span>Oscuro
+                    </button>
+                    <button class="theme-opt" data-theme="light">
+                        <span class="theme-swatch light-swatch"></span>Claro
+                    </button>
+                    <button class="theme-opt" data-theme="contrast">
+                        <span class="theme-swatch contrast-swatch"></span>Alto contraste
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ── FILA DE CONTEXTO: vista · frase · paso a paso y vaciar ── -->
+    <div class="barra-sus">
+        <span class="barra-sus-label" id="lab-vista">Ver</span>
+        <div class="carril vistas" role="radiogroup" aria-labelledby="lab-vista">
+            <button type="button" class="carril-btn" data-vista="sub" role="radio" aria-checked="true">Subniveles</button>
+            <button type="button" class="carril-btn" data-vista="orb" role="radio" aria-checked="false">Orbitales</button>
+        </div>
+        <p id="frase" class="sus-info" aria-live="off"></p>
+        <div class="acciones-sim">
+            <button id="btn-lento" type="button" class="boton-suelto boton-lento" aria-pressed="false" title="Cada electrón se para y se comprueban las tres reglas"><span aria-hidden="true">🐢</span> <span class="txt-lento">Paso a paso</span></button>
+            <button id="btn-vaciar" type="button" class="boton-suelto" title="Vaciar el átomo"><span aria-hidden="true">↺</span><span class="solo-ancho txt-vaciar"> Vaciar</span></button>
+            <button type="button" class="boton-suelto boton-redondo solo-movil-b" data-reenvia="btn-ayuda" aria-label="Cómo leer la escena">?</button>
+            <button type="button" class="boton-suelto boton-redondo solo-movil-b boton-retos" data-reenvia="btn-retos" aria-label="Retos"><span aria-hidden="true">★</span></button>
+        </div>
+    </div>
+
+    <div class="app-container">
+        <main class="simulation-panel">
+            <div id="escena" class="escena">
+                <div id="canvas-container"></div>
+                <!-- La tabla periódica como rejilla de botones sobre el lienzo (teclado, ratón y toque) -->
+                <div id="rejilla" class="rejilla" role="group" aria-label="Tabla periódica: elige un elemento"></div>
+                <!-- Cajas de los orbitales en «Colócalos tú» -->
+                <div id="cajas" class="cajas" role="group" aria-label="Cajas de los orbitales"></div>
+                <!-- Mandos de «Llenar el átomo», abajo de la escalera -->
+                <div id="mandos-llenar" class="mandos-lienzo mandos-conf solo-llenar">
+                    <div class="fila-botones">
+                        <button type="button" id="btn-quitar" class="boton-suelto"><span aria-hidden="true">◀</span> Quitar uno</button>
+                        <button type="button" id="btn-anadir" class="boton-suelto boton-cyan">Añadir uno <span aria-hidden="true">▶</span></button>
+                    </div>
+                    <div class="fila-ion">
+                        <span class="lab-ion" id="lab-ion">Ion:</span>
+                        <button type="button" id="btn-menos" class="boton-suelto boton-ion" aria-label="Quitar un electrón: catión" title="Quitar un electrón (−)">− e⁻</button>
+                        <button type="button" id="btn-mas" class="boton-suelto boton-ion" aria-label="Añadir un electrón: anión" title="Añadir un electrón (+)">+ e⁻</button>
+                        <span id="txt-carga" class="txt-carga" aria-live="polite">carga 0 · átomo neutro</span>
+                    </div>
+                    <p class="nota-mando solo-ancho">o toca un elemento · teclado: ← → + −</p>
+                </div>
+                <!-- Mandos de «Colócalos tú» -->
+                <div id="mandos-coloca" class="mandos-lienzo mandos-conf solo-coloca">
+                    <div class="fila-botones">
+                        <button type="button" id="btn-comprobar" class="boton-suelto boton-cyan"><span aria-hidden="true">✓</span> Comprobar</button>
+                        <button type="button" id="btn-otro" class="boton-suelto"><span aria-hidden="true">🎲</span> Otro elemento</button>
+                    </div>
+                    <p class="nota-mando">toca una caja: vacía → ↑ → ↑↓ → vacía</p>
+                </div>
+                <!-- Móvil: ampliar la tabla y cambiar de mitad -->
+                <button type="button" id="zoom-tabla" class="boton-zoom" aria-label="Ampliar la tabla" hidden>⤢</button>
+                <button type="button" id="mitad-tabla" class="boton-zoom boton-mitad" hidden>grupos 10–18 ▶</button>
+            </div>
+            <div id="anuncio" class="sr-only" aria-live="polite"></div>
+        </main>
+    </div>
+
+    <!-- ── CÓMO LEER LA ESCENA (?) ── -->
+    <div id="panel-ayuda" class="panel-flotante panel-ayuda" hidden>
+        <div class="panel-cab"><h2>Cómo leer la escena</h2><button type="button" class="boton-cerrar" data-cerrar="panel-ayuda" aria-label="Cerrar">✕</button></div>
+        <p data-i18n="ayuda-intro">La <strong>escalera de energía</strong> pone cada subnivel (1s, 2s, 2p…) a su altura: más arriba, más energía. Está en <strong>orden de llenado</strong> y no a escala. Cada electrón entra en el <strong>hueco libre de menor energía</strong>, y la tabla periódica se colorea a la vez.</p>
+        <ul class="key-ideas">
+            <li data-i18n="ayuda-1"><strong>Subniveles:</strong> cada cápsula tiene sus huecos (2 en s, 6 en p, 10 en d, 14 en f). <strong>Orbitales:</strong> una caja por orbital, con dos electrones como mucho.</li>
+            <li data-i18n="ayuda-2"><strong>Cada caja es un estado de energía, no un lugar.</strong> El electrón no está «dentro» de la caja: la forma de la zona donde es probable encontrarlo es la nube del círculo del modelo (solo la forma; no se dibujan los nodos internos).</li>
+            <li data-i18n="ayuda-3"><strong>Las flechas ↑ y ↓</strong> son un convenio para el espín, una propiedad del electrón. El electrón no gira sobre sí mismo como una peonza.</li>
+            <li data-i18n="ayuda-4"><strong>Las tres reglas:</strong> menor energía primero (Aufbau); Hund: en orbitales de la misma energía, primero uno en cada caja y después se emparejan; Pauli: dos electrones como mucho por caja, con espines contrarios.</li>
+            <li data-i18n="ayuda-5"><strong>4s antes que 3d:</strong> en el potasio y el calcio, el 4s tiene menos energía que el 3d. Desde el escandio el 3d queda por debajo, pero el átomo conserva el 4s² por la repulsión entre electrones. Por eso en los iones salen antes los 4s (Fe²⁺ = [Ar] 3d⁶).</li>
+            <li data-i18n="ayuda-6"><strong>Colores de la tabla:</strong> son los bloques s, p, d y f, no el color de los elementos. El helio es del bloque s aunque esté en el grupo 18.</li>
+            <li data-i18n="ayuda-7"><strong>Por capas</strong> (2 · 8 · 8 · 1) solo vale hasta el calcio: desde el escandio la capa 3 sigue llenándose hasta 18.</li>
+            <li data-i18n="ayuda-8"><strong>El diagrama de Moeller</strong> es un atajo para recordar el mismo orden de la escalera: se marca a la vez.</li>
+            <li data-i18n="ayuda-9"><strong>Excepciones:</strong> el cromo, el cobre y otros 18 elementos tienen una configuración real distinta de la que da Moeller (datos del NIST). De Z = 104 en adelante, las configuraciones son previstas.</li>
+        </ul>
+        <div class="card piensa">
+            <h3>Piensa y comprueba</h3>
+            <details><summary>¿Por qué el potasio empieza un periodo nuevo y no sigue en el 3d?</summary><p>Porque en el potasio el 4s tiene menos energía que el 3d: el electrón 19 entra en el hueco libre más bajo, que es el 4s, el primer subnivel de la capa 4.</p></details>
+            <details><summary>¿Todas las capas se llenan con 8 electrones?</summary><p>No. La capa 2 admite 8, pero la 3 admite 18 y la 4, 32. Lo del 8 son los electrones de la capa externa de un gas noble (ns² np⁶).</p></details>
+            <details><summary>¿Por qué el litio, el sodio y el potasio se parecen tanto?</summary><p>Porque los tres terminan en un solo electrón s en su capa externa (2s¹, 3s¹, 4s¹). Los elementos de un mismo grupo tienen la misma configuración de la capa de valencia.</p></details>
+            <details><summary>En el oxígeno, ¿por qué no se emparejan los cuatro electrones 2p de dos en dos?</summary><p>Los tres orbitales 2p tienen la misma energía. Por la regla de Hund, primero va uno en cada caja y solo el cuarto se empareja: 2p⁴ = ↑↓ ↑ ↑. Compruébalo en «Colócalos tú».</p></details>
+            <details><summary>¿Qué electrones pierde el hierro al formar Fe²⁺?</summary><p>Los dos del 4s, aunque se llenaron antes que los 3d: Fe²⁺ = [Ar] 3d⁶. Al quitar electrones salen primero los de la capa más externa.</p></details>
+        </div>
+    </div>
+
+    <!-- ── RETOS (ocultos por defecto) ──────────────────── -->
+    <aside id="panel-retos" class="panel-retos" hidden aria-labelledby="titulo-retos">
+        <div class="panel-cab"><h2 id="titulo-retos">Retos <small id="retos-modo" class="retos-modo"></small></h2><button type="button" class="boton-cerrar" data-cerrar="panel-retos" aria-label="Cerrar">✕</button></div>
+        <ol id="lista-retos" class="lista-retos"></ol>
+        <p class="nota">Se guardan en este navegador, sin enviar nada a ningún sitio.</p>
+        <div class="retos-botones">
+            <button type="button" id="btn-borrar" class="boton-suelto boton-peligro">↺ Borrar lo conseguido</button>
+        </div>
+        <div id="confirmar-borrar" class="confirmar" hidden>
+            <p>¿Borrar los retos conseguidos en este navegador?</p>
+            <div class="retos-botones">
+                <button type="button" id="btn-borrar-si" class="boton-suelto boton-peligro">Sí, borrar</button>
+                <button type="button" id="btn-borrar-no" class="boton-suelto">Cancelar</button>
+            </div>
+        </div>
+    </aside>
+
+    <script src="js/escena-comun.js"></script>
+    <script src="js/arranque-comun.js"></script>
+    <script src="js/dibujo-comun.js"></script>
+    <script src="js/parametros.js"></script>
+    <script src="js/retos-comun.js"></script>
+    <script src="js/retos.js"></script>
+    <script src="js/datos.js"></script>
+    <script src="js/dibujo.js"></script>
+    <script src="js/escena.js"></script>
+</body>
+</html>
