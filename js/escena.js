@@ -51,7 +51,8 @@ const supN = (n) => String(n).split('').map(d => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+
 const cargaSup = (q) => q === 0 ? '' : (Math.abs(q) > 1 ? supN(Math.abs(q)) : '') + (q > 0 ? '⁺' : '⁻');
 const cfgCorta = (pares) => pares.map(([sb, n]) => sb + supN(n)).join(' ');
 const nombre = (Z) => i18n.t(NOMBRE[Z - 1]);
-const art = (Z) => Z === 47 ? 'la' : 'el';
+const art = (Z) => i18n.lang !== 'es' ? '' : Z === 47 ? 'la' : 'el';   // artículo solo en español
+const mayus = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // ═════════ RETÍCULA ═════════
 function calcularEscena() {
@@ -479,7 +480,7 @@ function vecinosGrupo(Z) {
     const antes = mismo.filter(z => z < Z), despues = mismo.filter(z => z > Z);
     const sel = [antes[antes.length - 1], despues[0]].filter(Boolean);
     if (sel.length < 2) sel.unshift(antes[antes.length - 2]);
-    return sel.filter(Boolean).map(z => art(z) + ' ' + nombre(z)).join(' ' + i18n.t('y') + ' ');
+    return sel.filter(Boolean).map(z => (art(z) + ' ' + nombre(z)).trim()).join(' ' + i18n.t('y') + ' ');
 }
 function mensajeNeutro(Z) {
     const nm = nombre(Z), sb = subDeMoeller(Z), n = nDe(sb), l = sb[1], c = moeller(Z)[sb], orb = S.vista === 'orb';
@@ -519,7 +520,7 @@ function mensajeNeutro(Z) {
 }
 function mensajeIon(Z, q, c) {
     const ne = Z - q, noble = GASES_NOBLES.find(g => igualCfg(configNeutra(g), c));
-    const iso = noble ? ' ' + i18n.t('Queda como {a} {n}.', { a: 'el', n: nombre(noble) }) : '';
+    const iso = noble ? ' ' + i18n.t('Queda como {a} {n}.', { a: art(noble), n: nombre(noble) }) : '';
     if (ne === 0) return i18n.t('Sin electrones: el ion H⁺ es solo el núcleo, un protón.');
     if (q > 0) {
         const n0 = moeller(Z), perdidos = ORDEN.filter(sb => (n0[sb] || 0) > (c[sb] || 0));
@@ -599,10 +600,10 @@ function estadoColoca() {
         e.msg = i18n.t('{s} está bien escrito, pero los {n} {b} tienen la misma energía: primero uno en cada caja y después se emparejan.', { s: r.hund + supN(k), n: i18n.t(NORB[r.hund[1]] === 3 ? 'tres' : 'cinco'), b: r.hund });
     } else if (r.dif > 0) {
         e.tag = r.dif === 1 ? i18n.t('FALTA 1') : i18n.t('FALTAN {n}', { n: r.dif });
-        e.msg = i18n.t('{a} {n} tiene {z} electrones y has colocado {c}.', { a: art(C.Z) === 'la' ? 'La' : 'El', n: nombre(C.Z), z: C.Z, c: n });
+        e.msg = i18n.t('{a} {n} tiene {z} electrones y has colocado {c}.', { a: art(C.Z) === 'la' ? 'La' : 'El', N: mayus(nombre(C.Z)), n: nombre(C.Z), z: C.Z, c: n });
     } else {
         e.tag = -r.dif === 1 ? i18n.t('SOBRA 1') : i18n.t('SOBRAN {n}', { n: -r.dif });
-        e.msg = i18n.t('{a} {n} tiene {z} electrones y has colocado {c}.', { a: art(C.Z) === 'la' ? 'La' : 'El', n: nombre(C.Z), z: C.Z, c: n });
+        e.msg = i18n.t('{a} {n} tiene {z} electrones y has colocado {c}.', { a: art(C.Z) === 'la' ? 'La' : 'El', N: mayus(nombre(C.Z)), n: nombre(C.Z), z: C.Z, c: n });
     }
     return e;
 }
@@ -884,7 +885,7 @@ function escribirFrase() {
         const Z = S.vZ, q = S.vq;
         if (!Z) { a = i18n.t('Átomo vacío: añade electrones de uno en uno'); b = i18n.t('cada uno entra en el hueco libre de menor energía'); }
         else if (q) { a = i18n.t('El ion {i} tiene {n} electrones: {a} {m} ha {v} {k}', { i: SIM[Z - 1] + cargaSup(q), n: Z - q, a: art(Z), m: nombre(Z), v: q > 0 ? i18n.t('perdido') : i18n.t('ganado'), k: Math.abs(q) }); b = q > 0 ? i18n.t('al quitar electrones salen primero los de la capa más externa') : i18n.t('el que llega entra en el hueco libre de menor energía'); }
-        else { a = i18n.t('{A} {n} tiene {z} electrones: ocupan los subniveles de menor a mayor energía', { A: art(Z) === 'la' ? 'La' : 'El', n: nombre(Z), z: Z }); b = ''; }
+        else { a = i18n.t('{A} {n} tiene {z} electrones: ocupan los subniveles de menor a mayor energía', { A: art(Z) === 'la' ? 'La' : 'El', N: mayus(nombre(Z)), n: nombre(Z), z: Z }); b = ''; }
         if (av) b = av;
     }
     const h = b ? `<strong>${a}</strong><br><em>${b}</em>` : `<strong>${a}</strong>`;
