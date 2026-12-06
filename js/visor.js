@@ -99,22 +99,38 @@ function cotaRadio(G, M) {
         T(xl + 34, yl + 5, i18n.t('{g}: {r} pm', { g: nombre(g), r: RADIO_PM[g - 1] }), { fs: 15, w: 600, c: '#dcebf6', sys: true });
     }
 }
-// «Órbitas»: un anillo por nivel con sus electrones, que giran despacio
+// «Órbitas»: un anillo por nivel (color del nivel) con sus electrones agrupados por subnivel (color s, p, d, f)
 function dibujarOrbitas(G, M, capas) {
-    const n = capas.length, cx = G.cx, cy = G.cy, ult = subModelo(), nUlt = ult ? nDe(ult) : 0;
+    const n = capas.length, cx = G.cx, cy = G.cy, ult = S.vq ? null : subModelo(), c = S.vis, tipos = {};
     capas.forEach((e, i) => {
         if (S.nivOculto[i + 1] || !e) return;
         const r = M.R * (i + 1) / n, col = NIV[i], fuera = i === n - 1;
         forma(E(cx, cy, r, r), { s: col, sw: fuera ? 2.4 : 1.8, op: fuera ? 1 : 0.8 });
-        const re = Math.max(2.2, Math.min(G.movil ? 4.4 : 5.4, 2 * Math.PI * r / e / 2.7)), giro = MOV_REDUCIDO ? 0 : S.tm * (0.16 - i * 0.014) * (i % 2 ? -1 : 1);
-        for (let k = 0; k < e; k++) {
-            const a = -Math.PI / 2 + 2 * Math.PI * k / e + i * 0.35 + giro, x = cx + r * Math.cos(a), y = cy + r * Math.sin(a);
-            if (i + 1 === nUlt && k === 0 && !S.vq) circ_(x, y, re * 2.6, { f: col, op: 0.32 });     // el último que ha entrado
-            circ_(x, y, re, { f: col, s: INK, sw: 1.4 });
-        }
+        const grupos = ['s', 'p', 'd', 'f'].map(l => [l, c[(i + 1) + l] || 0]).filter(g => g[1]);
+        const hueco = grupos.length > 1 ? 0.9 : 0, casillas = e + hueco * grupos.length;
+        const re = Math.max(2.2, Math.min(G.movil ? 4.4 : 5.4, 2 * Math.PI * r / casillas / 2.7)), giro = MOV_REDUCIDO ? 0 : S.tm * (0.16 - i * 0.014) * (i % 2 ? -1 : 1);
+        let k = 0;
+        grupos.forEach(([l, ne]) => {
+            tipos[l] = true;
+            const sb = (i + 1) + l, a0 = -Math.PI / 2 + i * 0.35 + giro, paso = 2 * Math.PI / casillas;
+            // arco fino que une los electrones del mismo subnivel
+            if (ne > 1 && grupos.length > 1) {
+                const a1 = a0 + k * paso, a2 = a0 + (k + ne - 1) * paso, big = a2 - a1 > Math.PI ? 1 : 0;
+                forma(`M${cx + r * Math.cos(a1)} ${cy + r * Math.sin(a1)}A${r} ${r} 0 ${big} 1 ${cx + r * Math.cos(a2)} ${cy + r * Math.sin(a2)}`, { s: BL[l], sw: Math.min(re * 2 + 3, 12), op: 0.3, lc: 'round' });
+            }
+            for (let q = 0; q < ne; q++, k++) {
+                const a = a0 + k * paso, x = cx + r * Math.cos(a), y = cy + r * Math.sin(a);
+                if (sb === ult && q === ne - 1) circ_(x, y, re * 2.6, { f: BL[l], op: 0.4 });     // el último que ha entrado
+                circ_(x, y, re, { f: BL[l], s: INK, sw: 1.4 });
+            }
+            k += hueco;
+        });
     });
     circ_(cx, cy, 9, { f: CO.nucleo, op: 0.3 });
     circ_(cx, cy, 5, { f: CO.nucleo, s: INK, sw: 1.5 });
+    // leyenda: el color del electrón dice el tipo de subnivel, como la letra en la escalera
+    let x = G.x + 30; const y = G.y + (G.movil ? G.h - 86 : 78);
+    if (!G.movil || !NUEVO_NIVEL[S.vZ]) ['s', 'p', 'd', 'f'].forEach(l => { if (!tipos[l]) return; circ_(x, y, 5.5, { f: BL[l], s: INK, sw: 1.4 }); T(x + 11, y + 5.5, l, { fs: 16, w: 700, c: BL[l] }); x += 44; });
 }
 // «Nube»: destellos de todos los orbitales ocupados, con el color de su nivel
 function dibujarNubeAtomo(G, M, c, capas) {

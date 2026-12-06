@@ -394,5 +394,5 @@ window.I18N_GL = {
     "Cómo se dibuja el átomo": "Como se debuxa o átomo",
     "Niveles que se ven": "Niveis que se ven",
     "Volver a la tabla periódica": "Volver á táboa periódica",
-    "ayuda-11": "<strong>O átomo:</strong> con «Táboa · Átomo» vese o átomo mentres se enche. En «Órbitas» hai un anel por nivel; só o bordo exterior está a escala (raio atómico, en picómetros). O átomo encolle ao longo dun período e dá un salto ao estrear nivel. En «Nube» vese o átomo enteiro, case esférico: os orbitais teñen forma; o átomo, non. Toca un subnivel da escaleira para ver os seus orbitais.",
+    "ayuda-11": "<strong>O átomo:</strong> con «Táboa · Átomo» vese o átomo mentres se enche. En «Órbitas» hai un anel por nivel e a cor de cada electrón di o seu subnivel (s, p, d, f), como na escaleira; só o bordo exterior está a escala (raio atómico, en picómetros). O átomo encolle ao longo dun período e dá un salto ao estrear nivel. En «Nube» vese o átomo enteiro, case esférico: os orbitais teñen forma; o átomo, non. Toca un subnivel da escaleira para ver os seus orbitais.",
 };

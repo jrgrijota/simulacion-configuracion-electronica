@@ -394,5 +394,5 @@ window.I18N_EN = {
     "Cómo se dibuja el átomo": "How the atom is drawn",
     "Niveles que se ven": "Levels shown",
     "Volver a la tabla periódica": "Back to the periodic table",
-    "ayuda-11": "<strong>The atom:</strong> with “Table · Atom” you see the atom while it fills. In “Orbits” there is one ring per level; only the outer edge is to scale (atomic radius, in picometres). The atom shrinks along a period and jumps when a new level begins. In “Cloud” you see the whole atom, nearly spherical: orbitals have a shape; the atom does not. Tap a subshell on the ladder to see its orbitals.",
+    "ayuda-11": "<strong>The atom:</strong> with “Table · Atom” you see the atom while it fills. In “Orbits” there is one ring per level and the colour of each electron tells its subshell (s, p, d, f), as on the ladder; only the outer edge is to scale (atomic radius, in picometres). The atom shrinks along a period and jumps when a new level begins. In “Cloud” you see the whole atom, nearly spherical: orbitals have a shape; the atom does not. Tap a subshell on the ladder to see its orbitals.",
 };

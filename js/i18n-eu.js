@@ -394,5 +394,5 @@ window.I18N_EU = {
     "Cómo se dibuja el átomo": "Nola marrazten den atomoa",
     "Niveles que se ven": "Ikusten diren mailak",
     "Volver a la tabla periódica": "Itzuli taula periodikora",
-    "ayuda-11": "<strong>Atomoa:</strong> «Taula · Atomoa» aukerarekin atomoa ikusten da betetzen den bitartean. «Orbitak» moduan eraztun bat dago maila bakoitzeko; kanpoko ertza bakarrik dago eskalan (erradio atomikoa, pikometrotan). Atomoa txikitu egiten da periodoan zehar, eta jauzi bat egiten du maila berria hastean. «Hodeia» moduan atomo osoa ikusten da, ia esferikoa: orbitalek forma dute; atomoak ez. Ukitu eskailerako azpimaila bat haren orbitalak ikusteko.",
+    "ayuda-11": "<strong>Atomoa:</strong> «Taula · Atomoa» aukerarekin atomoa ikusten da betetzen den bitartean. «Orbitak» moduan eraztun bat dago maila bakoitzeko, eta elektroi bakoitzaren koloreak haren azpimaila adierazten du (s, p, d, f), eskaileran bezala; kanpoko ertza bakarrik dago eskalan (erradio atomikoa, pikometrotan). Atomoa txikitu egiten da periodoan zehar, eta jauzi bat egiten du maila berria hastean. «Hodeia» moduan atomo osoa ikusten da, ia esferikoa: orbitalek forma dute; atomoak ez. Ukitu eskailerako azpimaila bat haren orbitalak ikusteko.",
 };
