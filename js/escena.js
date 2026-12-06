@@ -95,6 +95,7 @@ function colocarMandos() {
     colocarRejilla();
     colocarCajas();
     colocarModelo();
+    colocarVisor();
     const EG_ = LAY.E, xe = EG_.w - (m ? 92 : 98);
     colocarSobreLienzo($('esc-arriba'), { x: xe, y: 12 }, CV_W, CV_H);
     colocarSobreLienzo($('esc-abajo'), { x: xe + 42, y: 12 }, CV_W, CV_H);
@@ -105,7 +106,7 @@ function colocarMandos() {
         colocarSobreLienzo(zb, { x: T_.w - 52, y: T_.y + 8 }, CV_W, CV_H);
         colocarSobreLienzo(zm, { x: T_.w - 196, y: T_.y + 8 }, CV_W, CV_H);
     }
-    zb.hidden = !m; zm.hidden = !m || !S.tablaZoom;
+    zb.hidden = !m || vistaAtomo(); zm.hidden = !m || !S.tablaZoom || vistaAtomo();
     zb.textContent = S.tablaZoom ? '✕' : '⤢';
     zb.setAttribute('aria-label', S.tablaZoom ? i18n.t('Volver a la tabla entera') : i18n.t('Ampliar la tabla'));
     zm.textContent = S.tablaZoom === 'izq' ? i18n.t('grupos 10–18 ▶') : i18n.t('◀ grupos 1–9');
@@ -205,6 +206,7 @@ function llegar(p, intermedio) {
 }
 function selloDe(Z) {
     if (Z === 19) return { t: i18n.t('¡4s ANTES QUE 3d!'), sub: i18n.t('en el potasio, 4s tiene menos energía') };
+    if (NUEVO_NIVEL[Z] && Z !== 19) return { t: i18n.t('¡NIVEL NUEVO!'), sub: i18n.t('empieza el nivel {n} y el periodo {n}', { n: periodo(Z) }) };
     if (GASES_NOBLES.includes(Z)) return { t: i18n.t('¡GAS NOBLE!'), sub: Z === 2 ? i18n.t('el 1s está lleno') : i18n.t('el {s} está lleno', { s: subDeMoeller(Z) }) };
     if (Z === 21 || Z === 39) return { t: i18n.t('¡EMPIEZA EL BLOQUE d!'), sub: i18n.t('en {a} {n}, tras llenar el {s}', { a: art(Z), n: nombre(Z), s: Z === 21 ? '4s' : '5s' }) };
     return null;
@@ -658,6 +660,7 @@ function dibujarPanel() {
 
 // ═════════ TABLA, MODELO Y MOELLER ═════════
 function dibujarTablaEscena() {
+    if (vistaAtomo()) { dibujarVisor(); actualizarVisorUI(); return; }
     const TG = LAY.T, co = S.modo === 'coloca', Z = co ? S.col.Z : (pasoLento() ? S.paso.Z : S.vZ);
     dibujarTabla(TG, { Z, periodo: Z ? periodo(Z) : null, objetivo: co ? S.col.Z : null, foco: S.focoTabla, popT0: S.tagT0 });
     nombreSobreTabla(TG);
@@ -711,16 +714,18 @@ function hastaMoeller() {
 // Dónde está el modelo: en su sitio o agrandado en el centro
 function geomModelo() {
     const M = LAY.modelo;
+    if (vistaAtomo()) return M;
     if (!S.mod.grande) return M;
     if (LAY.movil) { const r = 168, cy = M.cy - 150; return { cx: 185, cy, r, capY: cy + r + 14, capW: 230, fs: 15, bx: [8, 326], by: cy - r - 6, grande: true }; }
     return { cx: 883, cy: 318, r: 262, capY: 600, capW: 300, fs: 17, bx: [600, 1130], by: 50, grande: true };
 }
 function dibujarModeloYMoeller() {
-    const sb = subModelo(), Mo = LAY.moeller, m = S.mod, tipo = sb ? sb[1] : null;
+    const sb = subVisto(), Mo = LAY.moeller, m = S.mod, tipo = sb ? sb[1] : null;
     if (tipo !== m.tipo) { m.tipo = tipo; m.cual = 0; actualizarModeloUI(); }
     if (!m.arr && !MOV_REDUCIDO && millis() > m.quieto) m.yaw += Math.min(0.1, deltaTime / 1000) * 0.32;
     dibujarMoeller(Mo.x, Mo.y, Mo.w, Mo.h, hastaMoeller(), { dx: Mo.dx, dy: Mo.dy });
-    if (!m.grande) pintarModelo(sb);
+    if (vistaAtomo()) dibujarMiniTabla();
+    else if (!m.grande) pintarModelo(sb);
 }
 function pintarModelo(sb) {
     const M = geomModelo(), m = S.mod;
@@ -744,8 +749,8 @@ function actualizarModeloUI() {
     z.setAttribute('aria-label', m.grande ? i18n.t('Cerrar el modelo ampliado') : i18n.t('Agrandar el modelo'));
     z.title = z.getAttribute('aria-label');
     o.disabled = !m.tipo || m.tipo === 's';
-    o.textContent = m.grande || LAY.movil ? i18n.t('otro orbital ▸') : '▸';
-    o.style.padding = m.grande || LAY.movil ? '0 10px' : '';
+    o.textContent = m.grande || LAY.movil || vistaAtomo() ? i18n.t('otro orbital ▸') : '▸';
+    o.style.padding = m.grande || LAY.movil || vistaAtomo() ? '0 10px' : '';
     [$('mod-zona'), o, z, $('mod-ver')].forEach(e => { if (e) e.style.zIndex = m.grande ? 6 : ''; });
     marcar('[data-modver]', x => x.dataset.modver === m.ver);
     $('mod-velo').style.zIndex = m.grande ? 5 : '';
@@ -788,7 +793,7 @@ function dibujarSello() {
     const dt = millis() - s.t0;
     if (dt > 4200 && S.modo === 'llenar') { S.sello = null; return; }
     const op = dt > 3600 && S.modo === 'llenar' ? 1 - (dt - 3600) / 600 : 1;
-    const m = LAY.movil, x = m ? 60 : 610, y = m ? LAY.T.y + 66 : 84;
+    const m = LAY.movil, at = vistaAtomo(), x = m ? 60 : at ? 458 : 610, y = m ? LAY.T.y + (at ? 64 : 66) : at ? 70 : 84;
     grupo({ op }, () => selloPapel(x, y, s.t, s.sub, s.t0, m));
 }
 
@@ -830,7 +835,7 @@ function draw() {
     dibujarPanel();
     dibujarModeloYMoeller();
     dibujarSello();
-    if (S.mod.grande) pintarModelo(subModelo());
+    if (S.mod.grande && !vistaAtomo()) pintarModelo(subModelo());
     escribirFrase();
 }
 
@@ -1006,6 +1011,7 @@ function iniciarEventos() {
     $('btn-mas').addEventListener('click', () => irA(S.Z, S.q - 1));
     $('btn-menos').addEventListener('click', () => irA(S.Z, S.q + 1));
     iniciarModelo();
+    iniciarVisor();
     $('esc-arriba').addEventListener('click', () => moverEscalera(-2));
     $('esc-abajo').addEventListener('click', () => moverEscalera(2));
     $('esc-volver').addEventListener('click', () => { S.despl = 0; });
@@ -1062,6 +1068,7 @@ function parametrosClase(p) {
     if (S.q) p.set('carga', String(S.q));
     if (S.vista === 'orb') p.set('vista', 'orbitales');
     if (S.lento) p.set('lento', '1');
+    if (S.derecha === 'atomo') { p.set('ver', 'atomo'); if (S.visor === 'nube') p.set('atomo', 'nube'); }
 }
 function notaClase(partes) {
     if (S.modo === 'coloca') partes.push(i18n.t('«Colócalos tú» con el reto del {n}', { n: nombre(S.col.Z) }));
@@ -1070,7 +1077,7 @@ function notaClase(partes) {
 function aplicarUrl() {
     const si = (v) => ['1', 'si', 'sí', 'true'].includes(v);
     const zDe = (v) => { const n = parseInt(v, 10); if (n >= 0 && n <= 118) return n; const i = SIM.findIndex(s => s.toLowerCase() === v); if (i >= 0) return i + 1; const j = NOMBRE.indexOf(v); return j >= 0 ? j + 1 : null; };
-    let z = null, carga = 0, modo = null;
+    let z = null, carga = 0, modo = null, verAtomo = false;
     aplicarParametrosUrl({
         tema:     (v) => { const k = { simulaciencia: 'marca', marca: 'marca', claro: 'light', oscuro: 'dark', contraste: 'contrast' }[v]; const b = k && document.querySelector(`.theme-opt[data-theme="${k}"]`); if (b) b.click(); },
         vista:    (v) => { const k = { orbitales: 'orb', orb: 'orb', cajas: 'orb', subniveles: 'sub', sub: 'sub' }[v]; if (k) cambiarVista(k); },
@@ -1080,9 +1087,12 @@ function aplicarUrl() {
         carga:    (v) => { const n = parseInt(v.replace('−', '-'), 10); if (isFinite(n)) carga = n; },
         modo:     (v) => { const k = { llenar: 'llenar', coloca: 'coloca', colocalos: 'coloca', 'colócalos': 'coloca' }[v]; if (k) modo = k; },
         retos:    (v) => { if (si(v)) abrirRetos(); },
+        ver:      (v) => { if (v === 'atomo' || v === 'átomo') verAtomo = true; },
+        atomo:    (v) => { if (v === 'nube' || v === 'orbitas' || v === 'órbitas') S.visor = v === 'nube' ? 'nube' : 'orbitas'; },
     });
     if (modo === 'coloca') cambiarModo('coloca', z != null && z >= 1 && z <= 36 ? z : null);
     else if (z != null) irA(z, carga, true);
+    if (verAtomo && modo !== 'coloca') cambiarDerecha('atomo');
 }
 
 // ═════════ SELLO simulaciencia.es ═════════

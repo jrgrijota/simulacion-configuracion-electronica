@@ -141,7 +141,7 @@ function electronBola(x, y, r = 6.8, op = 1) {
 }
 function etqSub(x, y, sb, act, fs = 24) {
     const wL = anchoT(sb[1], { fs, w: 700 });
-    T(x - wL, y + 8, sb[0], { fs, w: 700, c: act ? THEME.text : THEME.textDim, a: 'end' });
+    T(x - wL, y + 8, sb[0], { fs, w: 700, c: typeof vistaAtomo === 'function' && vistaAtomo() ? colNivel(+sb[0], !OSC()) : act ? THEME.text : THEME.textDim, a: 'end' });
     T(x - wL + 2, y + 8, sb[1], { fs, w: 700, c: OSC() ? BL[sb[1]] : BLo[sb[1]] });
 }
 // Medidas de una fila: cajas (orbitales) o cápsula (subniveles)
@@ -330,14 +330,14 @@ function radiosDe(n, l) {
     return RADIAL[k];
 }
 // Posiciones donde puede aparecer el electrón del orbital i de un subnivel, sorteadas con |ψ|²
-function nube3D(sb, i) {
-    const tipo = sb[1], k = sb + '_' + i;
+function nube3D(sb, i, cuantos = 4200) {
+    const tipo = sb[1], k = sb + '_' + i + (cuantos === 4200 ? '' : '_' + cuantos);
     if (NUBES[k]) return NUBES[k];
     const R_ = gen(31 + L_DE[tipo] * 17 + i * 5 + nDe(sb) * 101), fn = ORBITALES[tipo][i][1], pts = [], rad = radiosDe(nDe(sb), L_DE[tipo]);
     const dir = () => { const z = R_() * 2 - 1, a = R_() * Math.PI * 2, h = Math.sqrt(1 - z * z); return [h * Math.cos(a), h * Math.sin(a), z]; };
     let mx = 0; for (let j = 0; j < 3000; j++) { const d = dir(); mx = Math.max(mx, Math.abs(fn(d[0], d[1], d[2]))); }
     let it = 0;
-    while (pts.length < 4200 && it++ < 400000) {
+    while (pts.length < cuantos && it++ < 400000) {
         const d = dir(), a = fn(d[0], d[1], d[2]) / mx;
         if (R_() > a * a) continue;
         const r = rad(R_());
