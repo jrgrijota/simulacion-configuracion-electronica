@@ -148,6 +148,7 @@ function dibujarOrbitas(G, M, capas) {
 // Realista = destellos sorteados con |ψ|²; Modelo = superficies que encierran el 90 %; Ambos = las dos cosas.
 const RGB_NIV = NIV.map(h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)));
 let LIENZO_VIS = null;
+const CHISPAS = { firma: '', l: [] };
 function dibujarNubeAtomo(G, M, c, capas) {
     const ctx = cx2(), mo = S.mod, tm = millis() / 1000, VIDA = 2.6, ver = mo.ver || 'real', u = subUnico();
     const cy_ = Math.cos(mo.yaw), sy_ = Math.sin(mo.yaw), cp = Math.cos(mo.pitch), sp = Math.sin(mo.pitch);
@@ -161,15 +162,26 @@ function dibujarNubeAtomo(G, M, c, capas) {
     const a0 = ctx.globalAlpha;
     if (entero && M.pm) forma(E(G.cx, G.cy, M.R, M.R), { s: NIV[n - 1], sw: 1.4, dash: [2, 6], op: 0.55 });
     if (ver !== 'modelo') {
-        const peso = sb => Math.pow(nDe(sb), 2.2), suma = lista.reduce((a, o) => a + peso(o[0]), 0), total = G.movil ? 1700 : 3200, P_ = [];
-        lista.forEach(([sb, i], o) => {
-            const pozo = nube3D(sb, i, 700), nv = nDe(sb), esc = Rb * nv / n, porOrb = Math.max(24, Math.round(total * peso(sb) / suma));
-            for (let j = 0; j < porOrb; j++) {
-                const fase = (j * 0.61803398875 + o * 0.37) % 1, tt = MOV_REDUCIDO ? fase * 0.6 + 0.2 : tm / VIDA + fase, g = Math.floor(tt), edad = tt - g;
-                const p = pozo[(j * 7919 + g * 104729 + o * 131) % pozo.length];
-                const X = p[0] * cy_ - p[1] * sy_, Y = p[0] * sy_ + p[1] * cy_, d = (Y * cp + p[2] * sp) * nv / n, f = 1 / (1 - d * 0.2);
-                P_.push([G.cx + X * esc * f, G.cy - (p[2] * cp - Y * sp) * esc * f, d, nv - 1, edad < 0.025 ? 1.5 : Math.pow(1 - edad, 1.3), f]);
+        // Cada destello se sortea de nuevo cada vez (nunca repite sitio): aparece de golpe donde es probable
+        // encontrar el electrón y se apaga despacio; son los rescoldos de muchos destellos los que dibujan la forma.
+        const peso = sb => Math.pow(nDe(sb), 2.2), suma = lista.reduce((a, o) => a + peso(o[0]), 0), total = G.movil ? 1900 : 3600, P_ = [];
+        const firma = lista.map(o => o[0] + o[1]).join() + '|' + total;
+        if (CHISPAS.firma !== firma) {
+            CHISPAS.firma = firma; CHISPAS.l = [];
+            lista.forEach(([sb], o) => { const k = Math.max(24, Math.round(total * peso(sb) / suma)); for (let q = 0; q < k; q++) CHISPAS.l.push({ o, t0: -1e9, vida: 1, x: 0, y: 0, z: 0, ini: true }); });
+        }
+        const pozos = lista.map(([sb, i]) => nube3D(sb, i, 1500));
+        CHISPAS.l.forEach(ch => {
+            if (tm - ch.t0 > ch.vida) {
+                const pz = pozos[ch.o], p = pz[Math.floor(Math.random() * pz.length)], jit = 0.05;
+                ch.x = p[0] + (Math.random() - 0.5) * jit; ch.y = p[1] + (Math.random() - 0.5) * jit; ch.z = p[2] + (Math.random() - 0.5) * jit;
+                ch.vida = 2.6 + Math.random() * 2.2;
+                ch.t0 = ch.ini || MOV_REDUCIDO ? tm - Math.random() * ch.vida : tm; ch.ini = false;      // al empezar, repartidos en el tiempo
+                if (MOV_REDUCIDO) ch.vida = 1e9;
             }
+            const sb = lista[ch.o][0], nv = nDe(sb), esc = Rb * nv / n, edad = MOV_REDUCIDO ? 0.35 : (tm - ch.t0) / ch.vida;
+            const X = ch.x * cy_ - ch.y * sy_, Y = ch.x * sy_ + ch.y * cy_, d = (Y * cp + ch.z * sp) * nv / n, f = 1 / (1 - d * 0.2);
+            P_.push([G.cx + X * esc * f, G.cy - (ch.z * cp - Y * sp) * esc * f, d, nv - 1, edad < 0.03 ? 1.6 : 0.95 * Math.pow(1 - edad, 1.6), f]);
         });
         P_.sort((a, b) => a[2] - b[2]);
         let nucleo = false;
