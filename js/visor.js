@@ -43,12 +43,20 @@ function medidasAtomo(G) {
     const px = ampliadoV() ? G.R * 0.88 / pm : G.R / 300;
     return { pm: q ? null : pm, R: pm * px, px: q ? null : px, ion: !!q };
 }
-function dibujarVisor() {
+// parte: 'fondo' (lo que no se mueve: tarjeta y escenario), 'vivo' (el átomo, que se anima) o nada (todo)
+function dibujarVisor(parte) {
     const G = geomVisor(), m = G.movil, c = S.vis, capas = porCapas(c), M = medidasAtomo(G), entero = todoVisible();
-    tarjetaE(G.x, G.y, G.w, G.h, m ? 22 : 24);
-    // el escenario es siempre oscuro: los colores de nivel se leen igual en todos los temas
     const ex = G.x + 12, ey = G.y + 56, ew = (m ? G.w : G.col - G.x - 16) - 24, eh = G.h - 56 - (m ? 80 : 12);
-    forma(R(ex, ey, ew, eh, 18), { f: 'g:modBg', bb: [ex, ey, ew, eh] });
+    if (parte !== 'vivo') {
+        tarjetaE(G.x, G.y, G.w, G.h, m ? 22 : 24);
+        // el escenario es siempre oscuro: los colores de nivel se leen igual en todos los temas
+        forma(R(ex, ey, ew, eh, 18), { f: 'g:modBg', bb: [ex, ey, ew, eh] });
+        if (!m) {
+            forma(`M${G.col - 16} ${G.y + 66}V${G.y + G.h - 20}`, { s: THEME.linea, sw: 1.4 });
+            T(G.col, G.y + 82, i18n.t('Niveles'), { fs: 16, w: 700, c: THEME.text });
+        }
+    }
+    if (parte === 'fondo') return;
     if (!S.vZ) {
         T(G.cx, G.cy, i18n.t('Átomo vacío'), { fs: 17, w: 600, a: 'middle', c: '#a9c6de' });
         circ_(G.cx, G.cy - 34, 5, { f: CO.nucleo, s: INK, sw: 1.5 });
@@ -69,10 +77,6 @@ function dibujarVisor() {
         }
     }
     if (!m && M.px && (S.visor === 'orbitas' || entero)) reglaPm(ex + 18, G.y + G.h - 42, M.px);
-    if (!m) {
-        forma(`M${G.col - 16} ${G.y + 66}V${G.y + G.h - 20}`, { s: THEME.linea, sw: 1.4 });
-        T(G.col, G.y + 82, i18n.t('Niveles'), { fs: 16, w: 700, c: THEME.text });
-    }
 }
 function notaVisor(G, t) {
     if (G.movil) return;
@@ -148,21 +152,9 @@ function dibujarOrbitas(G, M, capas) {
 // Realista = destellos sorteados con |ψ|²; Modelo = superficies que encierran el 90 %; Ambos = las dos cosas.
 const RGB_NIV = NIV.map(h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)));
 let LIENZO_VIS = null;
-const CHISPAS = { firma: '', l: [] };
-// Un punto nuevo, sorteado en ese momento con la probabilidad |ψ|² del orbital (no sale de ninguna lista previa):
-// la dirección, por aceptación-rechazo con la parte angular; la distancia, con la parte radial.
-function sorteoOrbital(sb, i) {
-    const tipo = sb[1], fn = ORBITALES[tipo][i][1], mx = nube3D(sb, i, 700).mx, rad = radiosDe(nDe(sb), L_DE[tipo]);
-    for (let it = 0; it < 200; it++) {
-        const z = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, h = Math.sqrt(1 - z * z), x = h * Math.cos(a), y = h * Math.sin(a), w = fn(x, y, z) / mx;
-        if (Math.random() > w * w) continue;
-        const r = Math.max(0, rad(Math.random()) + (Math.random() - 0.5) / 1600);
-        return [x * r, y * r, z * r];
-    }
-    return [0, 0, 0];
-}
+const CHISPAS = crearChispas();
 function dibujarNubeAtomo(G, M, c, capas) {
-    const ctx = cx2(), mo = S.mod, tm = millis() / 1000, VIDA = 2.6, ver = mo.ver || 'real', u = subUnico();
+    const ctx = cx2(), mo = S.mod, tm = millis() / 1000, ver = mo.ver || 'real', u = subUnico();
     const cy_ = Math.cos(mo.yaw), sy_ = Math.sin(mo.yaw), cp = Math.cos(mo.pitch), sp = Math.sin(mo.pitch);
     const lista = [];
     subsVisibles().forEach(sb => { const k = orbOcupados(sb); for (let i = 0; i < k; i++) if (!(u && S.visCual >= 0) || i === S.visCual) lista.push([sb, i]); });
@@ -176,66 +168,48 @@ function dibujarNubeAtomo(G, M, c, capas) {
     if (ver !== 'modelo') {
         // Cada destello se sortea de nuevo cada vez (nunca repite sitio): aparece de golpe donde es probable
         // encontrar el electrón y se apaga despacio; son los rescoldos de muchos destellos los que dibujan la forma.
-        const peso = sb => Math.pow(nDe(sb), 2.2), suma = lista.reduce((a, o) => a + peso(o[0]), 0), total = G.movil ? 1900 : 3600, P_ = [];
-        const firma = lista.map(o => o[0] + o[1]).join() + '|' + total;
-        if (CHISPAS.firma !== firma) {
-            CHISPAS.firma = firma; CHISPAS.l = [];
-            lista.forEach(([sb], o) => { const k = Math.max(24, Math.round(total * peso(sb) / suma)); for (let q = 0; q < k; q++) CHISPAS.l.push({ o, t0: -1e9, vida: 1, x: 0, y: 0, z: 0, ini: true }); });
+        const peso = sb => Math.pow(nDe(sb), 2.2), suma = lista.reduce((a, o) => a + peso(o[0]), 0), total = G.movil ? 1900 : 3600, C = CHISPAS;
+        avivarChispas(C, lista.map(o => o[0] + o[1]).join() + '|' + total, lista, lista.map(o => Math.max(24, Math.round(total * peso(o[0]) / suma))), tm);
+        const A = bufferPuntos(0, C.n), D = bufferPuntos(1, C.n), P_ = C.p, kr = entero ? 1 : 1.25, nvs = lista.map(o => nDe(o[0])); let na = 0, nd = 0;
+        for (let j = 0; j < C.n; j++) {
+            const x = P_[j * 4], y = P_[j * 4 + 1], z = P_[j * 4 + 2], nv = nvs[C.o[j]], esc = Rb * nv / n;
+            const edad = MOV_REDUCIDO ? 0.35 : (tm - C.t0[j]) / C.vida[j], nuevo = edad < 0.03, brillo = nuevo ? 1.6 : 0.95 * Math.pow(1 - edad, 1.6);
+            const X = x * cy_ - y * sy_, Y = x * sy_ + y * cy_, d = (Y * cp + z * sp) * nv / n, f = 1 / (1 - d * 0.2), luz = (d + 1) / 2;
+            const B = d > 0 ? D : A, q = d > 0 ? nd : na;
+            B[q] = G.cx + X * esc * f; B[q + 1] = G.cy - (z * cp - Y * sp) * esc * f; B[q + 2] = (0.9 + 0.9 * luz) * f * (nuevo ? 1.6 : 1) * kr; B[q + 3] = Math.min(1, (0.3 + 0.7 * luz) * brillo); B[q + 4] = nv - 1;
+            if (d > 0) nd += 5; else na += 5;
         }
-        CHISPAS.l.forEach(ch => {
-            if (tm - ch.t0 > ch.vida) {
-                const p = sorteoOrbital(lista[ch.o][0], lista[ch.o][1]);
-                ch.x = p[0]; ch.y = p[1]; ch.z = p[2];
-                ch.vida = 2.6 + Math.random() * 2.2;
-                ch.t0 = ch.ini || MOV_REDUCIDO ? tm - Math.random() * ch.vida : tm; ch.ini = false;      // al empezar, repartidos en el tiempo
-                if (MOV_REDUCIDO) ch.vida = 1e9;
-            }
-            const sb = lista[ch.o][0], nv = nDe(sb), esc = Rb * nv / n, edad = MOV_REDUCIDO ? 0.35 : (tm - ch.t0) / ch.vida;
-            const X = ch.x * cy_ - ch.y * sy_, Y = ch.x * sy_ + ch.y * cy_, d = (Y * cp + ch.z * sp) * nv / n, f = 1 / (1 - d * 0.2);
-            P_.push([G.cx + X * esc * f, G.cy - (ch.z * cp - Y * sp) * esc * f, d, nv - 1, edad < 0.03 ? 1.6 : 0.95 * Math.pow(1 - edad, 1.6), f]);
-        });
-        P_.sort((a, b) => a[2] - b[2]);
-        let nucleo = false;
-        P_.forEach(p => {
-            if (!nucleo && p[2] > 0) { ctx.globalAlpha = a0; pintaNucleo(); nucleo = true; }
-            const luz = (p[2] + 1) / 2;
-            ctx.globalAlpha = a0 * Math.min(1, (0.3 + 0.7 * luz) * p[4]);
-            ctx.fillStyle = NIV[p[3]];
-            ctx.beginPath(); ctx.arc(p[0], p[1], (0.9 + 0.9 * luz) * p[5] * (p[4] > 1.2 ? 1.6 : 1) * (entero ? 1 : 1.25), 0, 6.2832); ctx.fill();
-        });
-        ctx.globalAlpha = a0;
-        if (!nucleo) pintaNucleo();
+        // primero los destellos de detrás del núcleo; luego el núcleo y los de delante
+        pintarPuntos(ctx, A, na, NIV, a0); pintaNucleo(); pintarPuntos(ctx, D, nd, NIV, a0);
     } else pintaNucleo();
     if (ver !== 'real') {
-        // superficies: se calculan poco a poco (dos por fotograma) para no parar la escena
-        let cupo = 2, puntos = 0; const listos = [];
+        // superficies: se calculan poco a poco (una por fotograma) para no parar la escena
+        let cupo = 1, puntos = 0; const listos = [];
         const fuera2 = niveles.slice(0, 2);          // lo de dentro queda tapado: no hace falta calcularlo
-        lista.forEach(([sb, i]) => { if (!fuera2.includes(nDe(sb))) return; const k = sb + '_' + i; if (!SUPERF[k]) { if (cupo-- <= 0) return; } const s_ = superficie3D(sb, i); listos.push([sb, s_]); puntos += s_.length; });
-        const salto = Math.max(1, Math.ceil(puntos / (G.movil ? 14000 : 24000)));
-        const lado = Math.ceil(2 * G.R * 1.2) + 4, esc0 = ctx.getTransform().a || 1, px = Math.ceil(lado * esc0);
+        lista.forEach(([sb, i]) => { if (!fuera2.includes(nDe(sb))) return; const k = sb + '_' + i; if (!SUPERF[k]) { if (cupo-- <= 0) return; } const s_ = superficie3D(sb, i); listos.push([sb, s_]); puntos += s_.length / 6; });
+        // solo se pintan las caras que miran hacia aquí (la otra mitad queda tapada), con un tope de puntos
+        const salto = Math.max(1, Math.ceil(puntos / 2 / (G.movil ? 9000 : 16000)));
+        const lado = Math.ceil(2 * G.R * 1.2) + 4, px = Math.round(Math.min(Math.ceil(lado * (ctx.getTransform().a || 1)), 560) * calidadTrama()), esc0 = px / lado;
         if (!LIENZO_VIS) LIENZO_VIS = document.createElement('canvas');
         const L_ = LIENZO_VIS; if (L_.width !== px) L_.width = L_.height = px;
         const g = L_.getContext('2d');
         [...niveles].reverse().forEach((nv, k_, arr) => {             // de dentro afuera: lo de fuera se pinta encima
             const rango = arr.length - 1 - k_;
-            const Q_ = [], esc = Rb * nv / n, t = RGB_NIV[nv - 1];
+            const esc = Rb * nv / n, t = RGB_NIV[nv - 1], pf = 0.2 * nv / n;
+            let k = 0;
             listos.forEach(([sb, s_]) => {
-                if (nDe(sb) !== nv) return;
-                for (let j = 0; j < s_.length; j += salto) {
-                    const p = s_[j], X = p[0] * cy_ - p[1] * sy_, Y = p[0] * sy_ + p[1] * cy_, d = Y * cp + p[2] * sp, f = 1 / (1 - d * 0.2 * nv / n);
-                    const nX = p[3] * cy_ - p[4] * sy_, nY = p[3] * sy_ + p[4] * cy_, nd = nY * cp + p[5] * sp, nS = -(p[5] * cp - nY * sp);
-                    Q_.push([X * esc * f, -(p[2] * cp - Y * sp) * esc * f, d, f, Math.max(0, -0.42 * nX - 0.5 * nS + 0.76 * nd)]);
+                if (+sb[0] !== nv) return;
+                const Q_ = bufferTrama(k + s_.length);
+                for (let j = 0; j < s_.length; j += 6 * salto) {
+                    const x = s_[j], y = s_[j + 1], z = s_[j + 2], nx = s_[j + 3], ny = s_[j + 4], nz = s_[j + 5], nY = nx * sy_ + ny * cy_, nd = nY * cp + nz * sp;
+                    if (nd < -0.12) continue;
+                    const X = x * cy_ - y * sy_, Y = x * sy_ + y * cy_, d = Y * cp + z * sp, f = 1 / (1 - d * pf);
+                    const nX = nx * cy_ - ny * sy_, nS = -(nz * cp - nY * sp), luz = -0.42 * nX - 0.5 * nS + 0.76 * nd;
+                    Q_[k++] = X * esc * f; Q_[k++] = -(z * cp - Y * sp) * esc * f; Q_[k++] = d; Q_[k++] = f; Q_[k++] = luz < 0 ? 0 : luz > 1 ? 1 : luz; Q_[k++] = 0;
                 }
             });
-            if (!Q_.length) return;
-            Q_.sort((a, b) => a[2] - b[2]);
-            g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, px, px); g.setTransform(esc0, 0, 0, esc0, px / 2, px / 2);
-            const rp = Math.max(1.4, 2 / 56 * esc * 0.85 * Math.sqrt(salto));
-            Q_.forEach(q => {
-                const b = 0.22 + 0.78 * q[4], br = q[4] > 0.93 ? (q[4] - 0.93) * 8 : 0;
-                g.fillStyle = `rgb(${Math.round(Math.min(255, t[0] * b + 255 * br))},${Math.round(Math.min(255, t[1] * b + 255 * br))},${Math.round(Math.min(255, t[2] * b + 255 * br))})`;
-                g.beginPath(); g.arc(q[0], q[1], rp * q[3], 0, 6.2832); g.fill();
-            });
+            if (!k) return;
+            tramarDiscos(g, px, esc0, bufferTrama(0), k, Math.max(1.4, 2 / 56 * esc * 0.92 * Math.sqrt(salto)), [t]);
             const al = rango === 0 ? (arr.length > 1 ? 0.86 : 1) : 1;      // lo de fuera predomina y tapa (apantalla) lo de dentro, que solo se adivina
             ctx.globalAlpha = a0 * al * (ver === 'ambos' ? 0.42 : 1);
             ctx.drawImage(L_, G.cx - lado / 2, G.cy - lado / 2, lado, lado);
@@ -299,6 +273,7 @@ function actualizarVisorUI() {
     if (u && S.visCual >= orbOcupados(u)) S.visCual = -1;
     const k = [S.derecha, S.visor, S.ampliado, oc.join(), JSON.stringify(S.subOculto), S.visCual, m, S.modo, S.vq, S.vZ].join('|');
     if (k === visorUI) return; visorUI = k;
+    despertar();
     marcar('[data-derecha]', x => x.dataset.derecha === S.derecha);
     marcar('[data-visor]', x => x.dataset.visor === S.visor);
     document.querySelectorAll('.chip-nivel').forEach(b => {

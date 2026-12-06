@@ -153,7 +153,7 @@ function irA(Z, q = 0, sinAnimar) {
 }
 const LENTO_MAX = 3;
 const pasoLento = () => S.paso && S.lento && !S.paso.rapido ? S.paso : null;
-function fijarVisto(Z, q) { S.vZ = Z; S.vq = q; S.vis = cfgDe(Z, q); }
+function fijarVisto(Z, q) { despertar(); S.vZ = Z; S.vq = q; S.vis = cfgDe(Z, q); }
 function duracion(p) {
     if (S.lento && !p.rapido) return p.movs.some(m => !m.de) ? { ir: 1.0, para: 2.4, entra: 0.6 } : { ir: 0.6, para: 1.4, entra: 0.6 };
     return { ir: p.dRap || 0.6, para: 0, entra: 0 };
@@ -660,7 +660,7 @@ function dibujarPanel() {
 
 // ═════════ TABLA, MODELO Y MOELLER ═════════
 function dibujarTablaEscena() {
-    if (vistaAtomo()) { dibujarVisor(); actualizarVisorUI(); return; }
+    if (vistaAtomo()) { dibujarVisor('fondo'); actualizarVisorUI(); return; }
     const TG = LAY.T, co = S.modo === 'coloca', Z = co ? S.col.Z : (pasoLento() ? S.paso.Z : S.vZ);
     dibujarTabla(TG, { Z, periodo: Z ? periodo(Z) : null, objetivo: co ? S.col.Z : null, foco: S.focoTabla, popT0: S.tagT0 });
     nombreSobreTabla(TG);
@@ -719,13 +719,20 @@ function geomModelo() {
     if (LAY.movil) { const r = 168, cy = M.cy - 150; return { cx: 185, cy, r, capY: cy + r + 14, capW: 230, fs: 15, bx: [8, 326], by: cy - r - 6, grande: true }; }
     return { cx: 883, cy: 318, r: 262, capY: 600, capW: 300, fs: 17, bx: [600, 1130], by: 50, grande: true };
 }
-function dibujarModeloYMoeller() {
-    const sb = subVisto(), Mo = LAY.moeller, m = S.mod, tipo = sb ? sb[1] : null;
+function girarModelo() {
+    const sb = subVisto(), m = S.mod, tipo = sb ? sb[1] : null;
     if (tipo !== m.tipo) { m.tipo = tipo; m.cual = 0; actualizarModeloUI(); }
     if (!m.arr && !MOV_REDUCIDO && millis() > m.quieto) m.yaw += Math.min(0.1, deltaTime / 1000) * 0.32;
+}
+function dibujarModeloYMoeller() {
+    const Mo = LAY.moeller;
     dibujarMoeller(Mo.x, Mo.y, Mo.w, Mo.h, hastaMoeller(), { dx: Mo.dx, dy: Mo.dy });
     if (vistaAtomo()) dibujarMiniTabla();
-    else if (!m.grande) pintarModelo(sb);
+}
+// Lo único que se mueve cuando nadie toca nada: el orbital (o el átomo del visor)
+function dibujarVivo() {
+    if (vistaAtomo()) dibujarVisor('vivo');
+    else pintarModelo(S.mod.grande ? subModelo() : subVisto());
 }
 function pintarModelo(sb) {
     const M = geomModelo(), m = S.mod;
@@ -743,6 +750,7 @@ function colocarModelo() {
     actualizarModeloUI();
 }
 function actualizarModeloUI() {
+    despertar();
     const m = S.mod, z = $('mod-zoom'), o = $('mod-otro'); if (!z) return;
     $('mod-velo').hidden = !m.grande;
     z.textContent = m.grande ? '✕' : '⤢';
@@ -816,6 +824,7 @@ function setup() {
     aplicarUrl();
     actualizarUI();
     fitCanvas();
+    despertar();
     document.addEventListener('visibilitychange', () => { if (document.hidden) noLoop(); else loop(); });
     if (window.ResizeObserver) new ResizeObserver(colocarSello).observe($('escena'));
     window.addEventListener('resize', colocarSello);
@@ -825,23 +834,53 @@ function draw() {
     if (S.modo === 'coloca' && !(S.col && S.col.cajas)) return;   // a mitad de cambiar de modo
     actualizarTema(TEMA_PROPIO);
     vigilarRendimiento();
-    clear();
     const dt = Math.min(0.1, deltaTime / 1000);
     S.tm += dt;
     if (S.modo === 'llenar') avanzar(dt);
+    if (S.paso || S.cola.length) despertar();
+    girarModelo();
+    const cv = drawingContext.canvas, clave = cv.width + 'x' + cv.height + temaActual();
+    // Si nadie toca nada desde hace unos segundos, todo está quieto salvo el orbital: se guarda el resto
+    // como imagen y cada fotograma solo se copia esa imagen y se pinta encima lo que se mueve.
+    if (millis() > CAPA.hasta && CAPA.clave === clave && CAPA.lista) {
+        drawingContext.save(); drawingContext.setTransform(1, 0, 0, 1, 0, 0);
+        drawingContext.clearRect(0, 0, cv.width, cv.height); drawingContext.drawImage(CAPA.cv, 0, 0);
+        drawingContext.restore();
+        if (vistaAtomo()) actualizarVisorUI();
+        dibujarVivo();
+        escribirFrase();
+        return;
+    }
+    clear();
     moverAlturas(LAY.E, dt);
     dibujarEscalera();
     dibujarTablaEscena();
     dibujarPanel();
     dibujarModeloYMoeller();
-    dibujarSello();
-    if (S.mod.grande && !vistaAtomo()) pintarModelo(subModelo());
+    if (millis() > CAPA.hasta) {            // este fotograma, sin lo que se mueve, es la imagen fija
+        if (!CAPA.cv) CAPA.cv = document.createElement('canvas');
+        if (CAPA.cv.width !== cv.width || CAPA.cv.height !== cv.height) { CAPA.cv.width = cv.width; CAPA.cv.height = cv.height; }
+        const g = CAPA.cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.drawImage(cv, 0, 0);
+        CAPA.clave = clave; CAPA.lista = true;
+    }
+    if (S.mod.grande && !vistaAtomo()) { dibujarSello(); dibujarVivo(); } else { dibujarVivo(); dibujarSello(); }
     escribirFrase();
 }
+// «Despertar»: cualquier gesto o cambio vuelve a dibujarlo todo durante unos segundos (lo que tardan en irse
+// los sellos y los avisos y en asentarse la escalera)
+const CAPA = { cv: null, clave: '', lista: false, hasta: 0 };
+function despertar() { CAPA.lista = false; CAPA.hasta = (typeof millis === 'function' ? millis() : 0) + 5200; }
+// Girar el orbital (o el átomo) no despierta nada: ya se pinta en cada fotograma. Mover el ratón, tampoco
+// (el nombre del elemento bajo el cursor avisa por su cuenta).
+const despertarPorGesto = (e) => { const t = e.target; if (t && t.closest && t.closest('#mod-zona')) return; despertar(); };
+['pointerdown', 'pointerup', 'keydown', 'keyup', 'wheel', 'touchstart', 'focusin', 'focusout', 'input', 'change', 'click'].forEach(ev => window.addEventListener(ev, despertarPorGesto, { capture: true, passive: true }));
+['resize', 'orientationchange'].forEach(ev => window.addEventListener(ev, despertar));
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { olvidarSprites(); despertar(); });
 
 // ═════════ INTERFAZ ═════════
 function marcar(sel, activo, attr = 'aria-checked') { document.querySelectorAll(sel).forEach(b => b.setAttribute(attr, String(activo(b)))); }
 function actualizarUI() {
+    despertar();
     const b = document.body.classList;
     ['llenar', 'coloca'].forEach(k => b.toggle('modo-' + k, k === S.modo));
     marcar('[data-modo]', x => x.dataset.modo === S.modo, 'aria-selected');
@@ -913,6 +952,7 @@ function cambiarVista(v) {
     actualizarUI();
 }
 function rehacerComposicion() {
+    despertar();
     calcularEscena();
     if (typeof resizeCanvas === 'function' && document.querySelector('#canvas-container canvas')) resizeCanvas(CV_W, CV_H);
     fitCanvas();
@@ -937,8 +977,8 @@ function crearRejilla() {
             elegirElemento(Z);
         });
         b.addEventListener('focus', () => { S.focoTabla = Z; });
-        b.addEventListener('mouseenter', () => { S.hoverZ = Z; });
-        b.addEventListener('mouseleave', () => { if (S.hoverZ === Z) S.hoverZ = null; });
+        b.addEventListener('mouseenter', () => { S.hoverZ = Z; despertar(); });
+        b.addEventListener('mouseleave', () => { if (S.hoverZ === Z) { S.hoverZ = null; despertar(); } });
         b.addEventListener('blur', () => { if (S.focoTabla === Z) S.focoTabla = null; });
         cont.appendChild(b);
     }
