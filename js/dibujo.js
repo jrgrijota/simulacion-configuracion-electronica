@@ -42,6 +42,25 @@ function grupo(o, fn) {
     if (o.op != null) ctx.globalAlpha *= o.op;
     try { fn(); } finally { ctx.restore(); }
 }
+// Dibujos que se repiten idénticos muchas veces (un electrón, una cajita de vidrio, un estante): se pintan una vez
+// en un lienzo aparte y luego solo se copian, ajustados al píxel. fn dibuja con el origen en la esquina de la
+// caja w × h; mg es el margen de alrededor (sombras, trazos). Con el lienzo girado o a otra escala, se dibuja directo.
+const SPRITES = new Map();
+function olvidarSprites() { SPRITES.clear(); if (typeof TABLA_C !== 'undefined') TABLA_C.clave = ''; }
+function sprite(clave, x, y, w, h, mg, fn) {
+    const ctx = cx2(), t = ctx.getTransform();
+    if (CTX_FUERA || t.b || t.c || t.a !== 1 || t.d !== 1) { ctx.save(); ctx.translate(x, y); try { fn(); } finally { ctx.restore(); } return; }
+    const k = clave + '|' + temaActual();
+    let c = SPRITES.get(k);
+    if (!c) {
+        if (SPRITES.size > 300) SPRITES.clear();
+        c = document.createElement('canvas'); c.width = Math.ceil(w + 2 * mg); c.height = Math.ceil(h + 2 * mg);
+        const g = c.getContext('2d'); g.translate(mg, mg);
+        CTX_FUERA = g; try { fn(); } finally { CTX_FUERA = null; }
+        SPRITES.set(k, c);
+    }
+    ctx.drawImage(c, Math.round(t.e + x - mg) - t.e, Math.round(t.f + y - mg) - t.f);
+}
 function gen(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 const sombra = () => THEME.fun;
 // Temas oscuros (Pizarra y alto contraste): colores vivos; en los claros, la versión oscura
@@ -115,6 +134,9 @@ const anchoCfg = (lista, fs) => cfgTexto(0, 0, lista, fs, '', null, true);
 // ═════════ ESCALERA DE ENERGÍA (protagonista) ═════════
 // Cajita de vidrio: biseles, brillo arriba y sombra de tinta
 function cajaVidrio(x, y, w, h, o = {}) {
+    sprite('caja' + [w, h, !!o.lleno, o.tinte || '', o.borde || ''], x, y, w, h, 7, () => cajaVidrio_(0, 0, w, h, o));
+}
+function cajaVidrio_(x, y, w, h, o) {
     forma(R(x + 2, y + 4, w, h, 9), { f: INK, op: 0.6 });
     forma(R(x, y, w, h, 9), { f: o.lleno ? 'g:vidrioOk' : 'g:vidrio', bb: [x, y, w, h], s: INK, sw: 3.5 });
     if (o.tinte) {                           // el color del bloque une la escalera con la tabla
@@ -132,12 +154,14 @@ function espin(x, y, arriba, col = CO.E, h = 28, sw = 3.6) {
     forma(p, { s: col, sw, lc: 'round', lj: 'round' });
 }
 function electronBola(x, y, r = 6.8, op = 1) {
-    grupo({ op }, () => {
-        circ_(x, y, r * 2.1, { f: 'g:halo', op: 0.55 });
-        circ_(x, y + 1.5, r + 1.5, { f: INK, op: 0.5 });
-        circ_(x, y, r, { f: 'g:eBola', s: INK, sw: 2 });
-        circ_(x - r * 0.32, y - r * 0.35, r * 0.28, { f: '#fff', op: 0.8 });
-    });
+    const R2 = r * 2.1;
+    grupo({ op }, () => sprite('eBola' + r, x - R2, y - R2, 2 * R2, 2 * R2, 2, () => electronBola_(R2, R2, r)));
+}
+function electronBola_(x, y, r) {
+    circ_(x, y, r * 2.1, { f: 'g:halo', op: 0.55 });
+    circ_(x, y + 1.5, r + 1.5, { f: INK, op: 0.5 });
+    circ_(x, y, r, { f: 'g:eBola', s: INK, sw: 2 });
+    circ_(x - r * 0.32, y - r * 0.35, r * 0.28, { f: '#fff', op: 0.8 });
 }
 function etqSub(x, y, sb, act, fs = 24) {
     const wL = anchoT(sb[1], { fs, w: 700 });
@@ -167,10 +191,13 @@ function posElectron(sb, i, y, EG) {
 function filaEscalera(sb, y, oc, EG, o = {}) {
     const x0 = EG.x0, act = o.actual;
     const ex = x0 - 50, ew = EG.w - x0 + 40, ey = y + EG.bh / 2 + 1, tin = BL[sb[1]];
-    if (act) forma(R(ex + 30, ey - 5, ew - 60, 16, 8), { f: 'g:estante', bb: [ex, ey, ew, 16], op: 0.22 });
-    forma(R(ex, ey, ew, 7, 0), { f: 'g:estanteCuerpo', bb: [ex, ey, ew, 7], op: act ? 1 : 0.7 });
-    recortar(R(ex + ew * 0.12, ey + 4.5, ew * 0.76, 2.5, 0), () => forma(R(ex, ey + 4.5, ew, 2.5, 0), { f: tin, op: act ? 0.75 : 0.4 }));
-    forma(R(ex, ey, ew, 1.6, 0), { f: 'g:estante', bb: [ex, ey, ew, 2], op: act ? 1 : 0.7 });
+    sprite('estante' + [ew, !!act, tin], ex, ey - 5, ew, 21, 1, () => {
+        const ex = 0, ey = 5;
+        if (act) forma(R(ex + 30, ey - 5, ew - 60, 16, 8), { f: 'g:estante', bb: [ex, ey, ew, 16], op: 0.22 });
+        forma(R(ex, ey, ew, 7, 0), { f: 'g:estanteCuerpo', bb: [ex, ey, ew, 7], op: act ? 1 : 0.7 });
+        recortar(R(ex + ew * 0.12, ey + 4.5, ew * 0.76, 2.5, 0), () => forma(R(ex, ey + 4.5, ew, 2.5, 0), { f: tin, op: act ? 0.75 : 0.4 }));
+        forma(R(ex, ey, ew, 1.6, 0), { f: 'g:estante', bb: [ex, ey, ew, 2], op: act ? 1 : 0.7 });
+    });
     etqSub(x0 - 14, y, sb, act, EG.fsSub);
     const M = medidaFila(sb, EG), l = sb[1], n = NORB[l];
     let tot = 0;
@@ -230,7 +257,24 @@ function trama(b, x, y, w, h) {
         else if (b === 'f') for (let yy = y + 4; yy < y + h; yy += 6) forma(`M${x} ${yy}H${x + w}`, { s: '#000', sw: 1.2, op: 0.45 });
     });
 }
+// La tabla entera se guarda como imagen mientras no cambie (elemento, periodo, foco, tema, tamaño): durante un
+// llenado solo se repinta cuando entra un elemento nuevo, no en cada fotograma. Mientras la casilla «salta», directo.
+const TABLA_C = { cv: null, clave: '' };
 function dibujarTabla(TG, o) {
+    const ctx = cx2(), t = ctx.getTransform(), mg = 12;
+    if (CTX_FUERA || t.b || t.c || t.a !== 1 || t.d !== 1 || (o.popT0 && salto(o.popT0) !== 1)) { dibujarTabla_(TG, o); return; }
+    const C = TABLA_C, clave = [o.Z, o.periodo, o.objetivo, o.foco, temaActual(), i18n.lang, TG.x, TG.y, TG.w, TG.h, TG.c0, TG.c1, TG.cw, TG.rh].join();
+    if (clave !== C.clave) {
+        if (!C.cv) C.cv = document.createElement('canvas');
+        const w = Math.ceil(TG.w + 2 * mg), h = Math.ceil(TG.h + 2 * mg);
+        if (C.cv.width !== w || C.cv.height !== h) { C.cv.width = w; C.cv.height = h; }
+        const g = C.cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.translate(mg - TG.x, mg - TG.y);
+        CTX_FUERA = g; try { dibujarTabla_(TG, Object.assign({}, o, { popT0: 0 })); } finally { CTX_FUERA = null; }
+        C.clave = clave;
+    }
+    ctx.drawImage(C.cv, TG.x - mg, TG.y - mg);
+}
+function dibujarTabla_(TG, o) {
     const zAct = o.Z, cont = temaActual() === 'contraste';
     tarjetaE(TG.x, TG.y, TG.w, TG.h);
     grupo({ x: TG.x, y: TG.y }, () => {
@@ -335,7 +379,7 @@ function nube3D(sb, i, cuantos = 4200) {
     if (NUBES[k]) return NUBES[k];
     const R_ = gen(31 + L_DE[tipo] * 17 + i * 5 + nDe(sb) * 101), fn = ORBITALES[tipo][i][1], pts = [], rad = radiosDe(nDe(sb), L_DE[tipo]);
     const dir = () => { const z = R_() * 2 - 1, a = R_() * Math.PI * 2, h = Math.sqrt(1 - z * z); return [h * Math.cos(a), h * Math.sin(a), z]; };
-    let mx = 0; for (let j = 0; j < 3000; j++) { const d = dir(); mx = Math.max(mx, Math.abs(fn(d[0], d[1], d[2]))); }
+    const mx = mxAngular(tipo, i);
     let it = 0;
     while (pts.length < cuantos && it++ < 400000) {
         const d = dir(), a = fn(d[0], d[1], d[2]) / mx;
@@ -355,7 +399,7 @@ function superficie3D(sb, i) {
     const k = sb + '_' + i;
     if (SUPERF[k]) return SUPERF[k];
     const tipo = sb[1], pozo = nube3D(sb, i), fn = ORBITALES[tipo][i][1], dR = radiosDe(nDe(sb), L_DE[tipo]).dens, mx = pozo.mx;
-    const dens = (x, y, z) => { const r = Math.hypot(x, y, z); if (r < 1e-6 || r > 1) return 0; const a = fn(x / r, y / r, z / r) / mx; return dR(r) * a * a; };
+    const dens = (x, y, z) => { const r = Math.sqrt(x * x + y * y + z * z); if (r < 1e-6 || r > 1) return 0; const a = fn(x / r, y / r, z / r) / mx; return dR(r) * a * a; };
     const vals = pozo.map(p => dens(p[0], p[1], p[2])).sort((a, b) => a - b), c = vals[Math.floor(vals.length * 0.1)];
     // Cruces de la superficie con las aristas de una rejilla cúbica: cubre por igual todas las caras
     const G = 56, h = 2 / G, n1 = G + 1, V = new Float32Array(n1 * n1 * n1), pts = [], e = 0.012;
@@ -363,8 +407,8 @@ function superficie3D(sb, i) {
     for (let a = 0; a < n1; a++) for (let b = 0; b < n1; b++) for (let d = 0; d < n1; d++) V[(a * n1 + b) * n1 + d] = dens(co(a), co(b), co(d)) - c;
     const cruce = (x0, y0, z0, x1, y1, z1, f0, f1) => {
         const t = f0 / (f0 - f1), x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t, z = z0 + (z1 - z0) * t;
-        const nx = dens(x - e, y, z) - dens(x + e, y, z), ny = dens(x, y - e, z) - dens(x, y + e, z), nz = dens(x, y, z - e) - dens(x, y, z + e), nn = Math.hypot(nx, ny, nz) || 1;
-        pts.push([x, y, z, nx / nn, ny / nn, nz / nn, 1]);
+        const nx = dens(x - e, y, z) - dens(x + e, y, z), ny = dens(x, y - e, z) - dens(x, y + e, z), nz = dens(x, y, z - e) - dens(x, y, z + e), nn = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+        pts.push(x, y, z, nx / nn, ny / nn, nz / nn);
     };
     for (let a = 0; a < n1; a++) for (let b = 0; b < n1; b++) for (let d = 0; d < n1; d++) {
         const f0 = V[(a * n1 + b) * n1 + d], x = co(a), y = co(b), z = co(d);
@@ -372,10 +416,113 @@ function superficie3D(sb, i) {
         if (b < G) { const f1 = V[(a * n1 + b + 1) * n1 + d]; if ((f0 < 0) !== (f1 < 0)) cruce(x, y, z, x, y + h, z, f0, f1); }
         if (d < G) { const f1 = V[(a * n1 + b) * n1 + d + 1]; if ((f0 < 0) !== (f1 < 0)) cruce(x, y, z, x, y, z + h, f0, f1); }
     }
-    SUPERF[k] = pts;
-    return pts;
+    return (SUPERF[k] = new Float32Array(pts));        // [x, y, z, nx, ny, nz, …]
 }
-let LIENZO_SUP = null;
+// ── Destellos del electrón ──
+// Máximo de la parte angular de cada orbital (para sortear direcciones por aceptación-rechazo)
+const MX_ANG = {};
+function mxAngular(tipo, i) {
+    const k = tipo + i;
+    if (MX_ANG[k]) return MX_ANG[k];
+    const fn = ORBITALES[tipo][i][1]; let mx = 0;
+    for (let j = 0; j < 4000; j++) { const z = 1 - (2 * j + 1) / 4000, h = Math.sqrt(1 - z * z), a = j * 2.399963229728653; mx = Math.max(mx, Math.abs(fn(h * Math.cos(a), h * Math.sin(a), z))); }
+    return (MX_ANG[k] = mx);
+}
+// Un punto nuevo, sorteado en ese momento con la probabilidad |ψ|² del orbital (no sale de ninguna lista previa):
+// la dirección, por aceptación-rechazo con la parte angular; la distancia, con la parte radial.
+function sorteoOrbital(sb, i) {
+    const tipo = sb[1], fn = ORBITALES[tipo][i][1], mx = mxAngular(tipo, i), rad = radiosDe(nDe(sb), L_DE[tipo]);
+    for (let it = 0; it < 200; it++) {
+        const z = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, h = Math.sqrt(1 - z * z), x = h * Math.cos(a), y = h * Math.sin(a), w = fn(x, y, z) / mx;
+        if (Math.random() > w * w) continue;
+        const r = Math.max(0, rad(Math.random()) + (Math.random() - 0.5) / 1600);
+        return [x * r, y * r, z * r];
+    }
+    return [0, 0, 0];
+}
+// Un grupo de destellos: cada uno aparece de golpe donde es probable encontrar el electrón, se apaga despacio y,
+// al apagarse, se sortea otro sitio. lista = [[subnivel, orbital], …]; cupos = cuántos destellos de cada uno.
+const crearChispas = () => ({ firma: '', n: 0, o: null, t0: null, vida: null, p: null, ini: true });
+function avivarChispas(C, firma, lista, cupos, tm) {
+    if (C.firma !== firma) {
+        const n = cupos.reduce((a, b) => a + b, 0);
+        C.firma = firma; C.n = n; C.ini = true;
+        C.o = new Uint16Array(n); C.t0 = new Float64Array(n).fill(-1e9); C.vida = new Float32Array(n).fill(1); C.p = new Float32Array(n * 4);
+        let k = 0; cupos.forEach((c, o) => { for (let q = 0; q < c; q++) C.o[k++] = o; });
+    }
+    const ini = C.ini, o_ = C.o, t0 = C.t0, vida = C.vida, P_ = C.p; C.ini = false;
+    for (let j = 0; j < C.n; j++) {
+        if (tm - t0[j] <= vida[j]) continue;
+        const e = lista[o_[j]], p = sorteoOrbital(e[0], e[1]), v = 2.6 + Math.random() * 2.2;
+        P_[j * 4] = p[0]; P_[j * 4 + 1] = p[1]; P_[j * 4 + 2] = p[2]; P_[j * 4 + 3] = Math.hypot(p[0], p[1], p[2]);
+        vida[j] = MOV_REDUCIDO ? 1e9 : v;
+        t0[j] = ini || MOV_REDUCIDO ? tm - Math.random() * v : tm;        // al empezar, repartidos en el tiempo
+    }
+}
+// Pinta muchos puntos de una vez: B = [x, y, radio, opacidad, color, …]. Se agrupan por color y por nivel de
+// opacidad y cada grupo se rellena con un solo trazado (miles de puntos, unas decenas de rellenos).
+const PUNTOS = { b: [new Float32Array(5 * 2600), new Float32Array(5 * 2600)], cubos: [] }, NA_P = 8;
+function bufferPuntos(k, n) { if (PUNTOS.b[k].length < n * 5) PUNTOS.b[k] = new Float32Array(n * 5); return PUNTOS.b[k]; }
+function pintarPuntos(ctx, B, n, colores, a0) {
+    const nc = colores.length * NA_P, cu = PUNTOS.cubos;
+    while (cu.length < nc) cu.push([]);
+    for (let c = 0; c < nc; c++) cu[c].length = 0;
+    for (let i = 0; i < n; i += 5) { const al = B[i + 3]; if (al < 0.02) continue; cu[B[i + 4] * NA_P + (al >= 1 ? NA_P - 1 : (al * NA_P) | 0)].push(i); }
+    for (let c = 0; c < nc; c++) {
+        const l = cu[c]; if (!l.length) continue;
+        ctx.globalAlpha = a0 * ((c % NA_P) + 0.6) / NA_P; ctx.fillStyle = colores[(c / NA_P) | 0];
+        ctx.beginPath();
+        for (let k = 0; k < l.length; k++) { const i = l[k], r = B[i + 2]; ctx.moveTo(B[i] + r, B[i + 1]); ctx.arc(B[i], B[i + 1], r, 0, 6.2832); }
+        ctx.fill();
+    }
+    ctx.globalAlpha = a0;
+}
+// Colores de los destellos del orbital pequeño: 3 tintes · 4 grados de luz (más cerca, más claro)
+const COL_ORB = [];
+TINTES_ORB.forEach(t => { for (let v = 0; v < 4; v++) { const luz = (v + 0.5) / 4; COL_ORB.push(`rgb(${Math.round(t[0] + (255 - t[0]) * luz * 0.6)},${Math.round(t[1] + (255 - t[1]) * luz * 0.6)},${Math.round(t[2] + (255 - t[2]) * luz * 0.35)})`); } });
+const CHISPAS_M = crearChispas();
+let LIENZO_SUP = null, LIENZO_HALO = null;
+// Pinta discos sombreados en un lienzo aparte con memoria de profundidad (z-buffer): gana el más cercano en cada
+// píxel, sin ordenar ni trazar un arco por punto. Q = [x, y, profundidad, factor, luz 0–1, tinte, …] en unidades
+// del lienzo principal, con el origen en el centro; e = píxeles por unidad; tintes = [[r, g, b], …].
+const TRAMA = { px: 0, img: null, u32: null, z: null, pal: {}, buf: new Float32Array(60000) };
+// Memoria reutilizable para los puntos (crece si hace falta y conserva lo escrito)
+function bufferTrama(n) { if (n > TRAMA.buf.length) { const b = new Float32Array(Math.ceil(n * 1.5)); b.set(TRAMA.buf); TRAMA.buf = b; } return TRAMA.buf; }
+function paletaTrama(t) {
+    const k = t.join();
+    if (TRAMA.pal[k]) return TRAMA.pal[k];
+    const p = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+        const s = i / 255, b = 0.21 + 0.79 * s, br = s > 0.93 ? (s - 0.93) * 8.5 : 0;
+        const r = Math.min(255, Math.round(t[0] * b + 255 * br)), g = Math.min(255, Math.round(t[1] * b + 255 * br)), bl = Math.min(255, Math.round(t[2] * b + 255 * br));
+        p[i] = (255 << 24 | bl << 16 | g << 8 | r) >>> 0;
+    }
+    return (TRAMA.pal[k] = p);
+}
+// En equipos lentos las superficies se pintan con menos píxeles (y se amplían): si los fotogramas tardan, baja la
+// resolución poco a poco hasta la mitad; cuando vuelve a ir fluido, la recupera.
+const CALIDAD = { v: 1, dt: 17 };
+function calidadTrama() {
+    const C = CALIDAD; C.dt += (Math.min(200, deltaTime) - C.dt) * 0.08;
+    if (C.dt > 27 && C.v > 0.5) { C.v = Math.max(0.5, C.v - 0.1); C.dt = 22; }
+    else if (C.dt < 18.5 && C.v < 1) { C.v = Math.min(1, C.v + 0.05); C.dt = 22; }
+    return C.v;
+}
+function tramarDiscos(g, px, e, Q, n, radio, tintes) {
+    if (TRAMA.px !== px) { TRAMA.px = px; TRAMA.img = g.createImageData(px, px); TRAMA.u32 = new Uint32Array(TRAMA.img.data.buffer); TRAMA.z = new Float32Array(px * px); }
+    const u = TRAMA.u32, z = TRAMA.z, pals = tintes.map(paletaTrama), c0 = px / 2;
+    u.fill(0); z.fill(-1e9);
+    for (let i = 0; i < n; i += 6) {
+        const r = Math.max(1, radio * Q[i + 3] * e), cx = Q[i] * e + c0, cy = Q[i + 1] * e + c0, zv = Q[i + 2], col = pals[Q[i + 5]][(Q[i + 4] * 255) | 0];
+        const y0 = Math.max(0, Math.ceil(cy - r)), y1 = Math.min(px - 1, Math.floor(cy + r)), r2 = r * r;
+        for (let y = y0; y <= y1; y++) {
+            const dy = y - cy, h = Math.sqrt(r2 - dy * dy), x0 = Math.max(0, Math.ceil(cx - h)), x1 = Math.min(px - 1, Math.floor(cx + h));
+            for (let k = y * px + x0, kf = y * px + x1; k <= kf; k++) if (zv > z[k]) { z[k] = zv; u[k] = col; }
+        }
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.putImageData(TRAMA.img, 0, 0);
+}
 // o = { yaw, pitch, cual (−1: todos los del subnivel), grande }
 function dibujarModelo(cx, cy, r, sb, o = {}) {
     const tipo = sb ? sb[1] : null, ctx = cx2(), tm = (typeof millis === 'function' ? millis() : 0) / 1000;
@@ -398,62 +545,55 @@ function dibujarModelo(cx, cy, r, sb, o = {}) {
         const lista = ORBITALES[tipo], cuales = o.cual == null || o.cual < 0 ? lista.map((_, i) => i) : [Math.min(o.cual, lista.length - 1)];
         // Cada punto es un destello: el electrón aparece ahí, se apaga y aparece en otro sitio.
         // No hay puntos fijos ni trayectoria: cada destello se sortea de nuevo con la probabilidad del orbital.
-        const ver = o.ver || 'real';
-        const n = ver === 'modelo' ? 0 : Math.round((o.grande ? 2400 : 1100) / cuales.length), VIDA = 2.6, P_ = [];
-        cuales.forEach((i, c) => {
-            const pozo = nube3D(sb, i), col = cuales.length > 1 ? c % 3 : 0;
-            for (let j = 0; j < n; j++) {
-                const fase = (j * 0.61803398875) % 1, tt = MOV_REDUCIDO ? fase * 0.6 + 0.2 : tm / VIDA + fase, gen_ = Math.floor(tt), edad = tt - gen_;
-                const p = pozo[(j * 7919 + gen_ * 104729) % pozo.length], q = proy(p[0], p[1], p[2], Rm);
-                // aparece de golpe (destello) y se apaga poco a poco
-                const brillo = edad < 0.025 ? 1.5 : Math.pow(1 - edad, 1.3);
-                P_.push([q[0], q[1], q[2], q[3], col, brillo, p[3], edad < 0.025]);
+        const ver = o.ver || 'real', a0 = ctx.globalAlpha;
+        const pintaNucleo = () => { ctx.globalAlpha = a0; circ_(0, 0, 8 * k, { f: CO.nucleo, op: 0.28 }); circ_(0, 0, 4.5 * k, { f: CO.nucleo, s: INK, sw: 1.5 }); };
+        if (ver !== 'modelo') {
+            const C = CHISPAS_M, porOrb = Math.round((o.grande ? 2400 : 1100) / cuales.length), varios = cuales.length > 1;
+            avivarChispas(C, sb + '|' + cuales.join() + '|' + porOrb, cuales.map(i => [sb, i]), cuales.map(() => porOrb), tm);
+            const A = bufferPuntos(0, C.n), D = bufferPuntos(1, C.n), P_ = C.p, kp = o.grande ? 1.7 : 1; let na = 0, nd = 0;
+            // el volumen de la nube: manchas grandes y tenues que se suman. Son borrosas: se pintan en un lienzo
+            // pequeño (a un tercio de tamaño) y se amplían, que cuesta la novena parte.
+            const lado = 2 * r, eh = Math.max(0.2, (ctx.getTransform().a || 1) / 3), ph = Math.max(8, Math.ceil(lado * eh));
+            if (!LIENZO_HALO) LIENZO_HALO = document.createElement('canvas');
+            const H_ = LIENZO_HALO; if (H_.width !== ph) H_.width = H_.height = ph;
+            const gh = H_.getContext('2d');
+            gh.setTransform(1, 0, 0, 1, 0, 0); gh.globalCompositeOperation = 'source-over'; gh.clearRect(0, 0, ph, ph);
+            gh.setTransform(eh, 0, 0, eh, ph / 2, ph / 2); gh.globalCompositeOperation = 'lighter';
+            let tinteH = -1;
+            for (let j = 0; j < C.n; j++) {
+                const x = P_[j * 4], y = P_[j * 4 + 1], z = P_[j * 4 + 2];
+                const edad = MOV_REDUCIDO ? 0.35 : (tm - C.t0[j]) / C.vida[j], nuevo = edad < 0.03, brillo = nuevo ? 1.5 : Math.pow(1 - edad, 1.3);
+                const X = x * cy_ - y * sy_, Y = x * sy_ + y * cy_, d = Y * cp + z * sp, f = 1 / (1 - d * 0.22), qx = X * Rm * f, qy = -(z * cp - Y * sp) * Rm * f;
+                const luz = nuevo ? 1 : (d + 1) / 2, tinte = varios ? C.o[j] % 3 : 0;
+                if ((j & 1) && P_[j * 4 + 3] <= 0.8) {
+                    if (tinte !== tinteH) { const t = TINTES_ORB[tinte]; gh.fillStyle = `rgb(${t[0]},${t[1]},${t[2]})`; tinteH = tinte; }
+                    gh.globalAlpha = 0.05 * Math.min(1, brillo) * (0.5 + (d + 1) / 2);
+                    gh.beginPath(); gh.arc(qx, qy, 7.5 * f * k, 0, 6.2832); gh.fill();
+                }
+                const B = d > 0 ? D : A, q = d > 0 ? nd : na;
+                B[q] = qx; B[q + 1] = qy; B[q + 2] = (0.9 + 0.9 * luz) * f * kp * (nuevo ? 1.6 : 1); B[q + 3] = Math.min(1, (0.3 + 0.7 * luz) * brillo); B[q + 4] = tinte * 4 + Math.min(3, (luz * 4) | 0);
+                if (d > 0) nd += 5; else na += 5;
             }
-        });
-        P_.sort((a, b) => a[2] - b[2]);
-        let nucleo = false;
-        const a0 = ctx.globalAlpha, pintaNucleo = () => { ctx.globalAlpha = a0; circ_(0, 0, 8 * k, { f: CO.nucleo, op: 0.28 }); circ_(0, 0, 4.5 * k, { f: CO.nucleo, s: INK, sw: 1.5 }); nucleo = true; };
-        // 1) el volumen de la nube: manchas grandes y tenues que se suman
-        ctx.save(); ctx.globalCompositeOperation = 'lighter';
-        for (let i = 0; i < P_.length; i += 2) {
-            const p = P_[i], t = TINTES_ORB[p[4]];
-            if (p[6] > 0.8) continue;
-            ctx.globalAlpha = a0 * 0.05 * Math.min(1, p[5]) * (0.5 + (p[2] + 1) / 2);
-            ctx.fillStyle = `rgb(${t[0]},${t[1]},${t[2]})`;
-            ctx.beginPath(); ctx.arc(p[0], p[1], 7.5 * p[3] * k, 0, 6.2832); ctx.fill();
-        }
-        ctx.restore();
-        // 2) los puntos, de atrás adelante
-        P_.forEach(p => {
-            if (!nucleo && p[2] > 0) pintaNucleo();
-            const t = TINTES_ORB[p[4]], luz = p[7] ? 1 : (p[2] + 1) / 2;
-            ctx.globalAlpha = a0 * Math.min(1, (0.3 + 0.7 * luz) * p[5]);
-            ctx.fillStyle = `rgb(${Math.round(t[0] + (255 - t[0]) * luz * 0.6)},${Math.round(t[1] + (255 - t[1]) * luz * 0.6)},${Math.round(t[2] + (255 - t[2]) * luz * 0.35)})`;
-            const rr = (0.9 + 0.9 * luz) * p[3] * (o.grande ? 1.7 : 1) * (p[7] ? 1.6 : 1);
-            ctx.beginPath(); ctx.arc(p[0], p[1], rr, 0, 6.2832); ctx.fill();
-        });
-        if (!nucleo) pintaNucleo();
+            ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true; ctx.drawImage(H_, -r, -r, lado, lado); ctx.restore();
+            // los destellos: primero los de detrás del núcleo; luego el núcleo y los de delante
+            pintarPuntos(ctx, A, na, COL_ORB, a0); pintaNucleo(); pintarPuntos(ctx, D, nd, COL_ORB, a0);
+        } else pintaNucleo();
         ctx.globalAlpha = a0;
         if (ver !== 'real') {
             // la superficie, sombreada; en «Ambos» va translúcida sobre la nube
-            const lado = Math.ceil(2 * r) + 4, esc = ctx.getTransform().a || 1;
+            const lado = Math.ceil(2 * r) + 4, esc = Math.min(ctx.getTransform().a || 1, 640 / lado) * calidadTrama();
             if (!LIENZO_SUP) LIENZO_SUP = document.createElement('canvas');
             const L_ = LIENZO_SUP, px = Math.ceil(lado * esc);
             if (L_.width !== px) { L_.width = L_.height = px; }
-            const g = L_.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, px, px); g.setTransform(esc, 0, 0, esc, px / 2, px / 2);
-            const Q_ = [];
-            cuales.forEach((i, c) => superficie3D(sb, i).forEach(p => {
-                const q = proy(p[0], p[1], p[2], Rm);
-                const nX = p[3] * cy_ - p[4] * sy_, nY = p[3] * sy_ + p[4] * cy_, nd = nY * cp + p[5] * sp, nS = -(p[5] * cp - nY * sp);
-                Q_.push([q[0], q[1], q[2], q[3], cuales.length > 1 ? c % 3 : 0, Math.max(0, -0.42 * nX - 0.5 * nS + 0.76 * nd), p[6]]);
-            }));
-            Q_.sort((a, b) => a[2] - b[2]);
-            const paso = 2 / 56 * Rm;
-            Q_.forEach(p => {
-                const t = TINTES_ORB[p[4]], b = 0.2 + 0.8 * p[5], br = p[5] > 0.93 ? (p[5] - 0.93) * 9 : 0;
-                g.fillStyle = `rgb(${Math.round(Math.min(255, t[0] * b + 255 * br))},${Math.round(Math.min(255, t[1] * b + 255 * br))},${Math.round(Math.min(255, t[2] * b + 255 * br))})`;
-                g.beginPath(); g.arc(p[0], p[1], Math.max(1.4, paso * p[3] * 0.85), 0, 6.2832); g.fill();
-            });
+            const g = L_.getContext('2d');
+            let nq = 0;
+            cuales.forEach((i, c) => { const s_ = superficie3D(sb, i), tinte = cuales.length > 1 ? c % 3 : 0, Q_ = bufferTrama(nq + s_.length); for (let j = 0; j < s_.length; j += 6) {
+                const nY = s_[j + 3] * sy_ + s_[j + 4] * cy_, nd = nY * cp + s_[j + 5] * sp;
+                if (nd < -0.12) continue;                // cara de atrás: queda tapada
+                const q = proy(s_[j], s_[j + 1], s_[j + 2], Rm), nX = s_[j + 3] * cy_ - s_[j + 4] * sy_, nS = -(s_[j + 5] * cp - nY * sp), luz = -0.42 * nX - 0.5 * nS + 0.76 * nd;
+                Q_[nq++] = q[0]; Q_[nq++] = q[1]; Q_[nq++] = q[2]; Q_[nq++] = q[3]; Q_[nq++] = luz < 0 ? 0 : luz > 1 ? 1 : luz; Q_[nq++] = tinte;
+            } });
+            tramarDiscos(g, px, esc, bufferTrama(0), nq, Math.max(1.4 / esc, 2 / 56 * Rm * 0.92), TINTES_ORB);
             ctx.globalAlpha = a0 * (ver === 'ambos' ? 0.38 : 1);
             ctx.drawImage(L_, -lado / 2, -lado / 2, lado, lado);
             ctx.globalAlpha = a0;
