@@ -397,4 +397,7 @@ window.I18N_CA = {
     "ayuda-11": "<strong>L’àtom:</strong> amb «Taula · Àtom» es veu l’àtom mentre s’omple. A «Òrbites» hi ha un anell per nivell i el color de cada electró en diu el subnivell (s, p, d, f), com a l’escala; només la vora exterior és a escala (radi atòmic, en picòmetres). L’àtom s’encongeix al llarg d’un període i fa un salt en estrenar nivell. A «Núvol» es veu l’àtom sencer, gairebé esfèric: els orbitals tenen forma; l’àtom, no. Amb «Realista · Model · Tots dos» i les caselles de nivell i subnivell tries què es dibuixa: el de fora tapa el de dins (apantallament). Deixa un sol subnivell, o toca’l a l’escala, per veure’n els orbitals.",
     "arrastra para girar": "arrossega per girar",
     "{s}: {e} electrones. Mostrar u ocultar": "{s}: {e} electrons. Mostra o amaga",
+    "ver orbitales ▸": "veure orbitals ▸",
+    "todos": "tots",
+    "Orbitales del subnivel": "Orbitals del subnivell",
 };

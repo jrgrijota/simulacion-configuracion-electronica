@@ -397,4 +397,7 @@ window.I18N_EN = {
     "ayuda-11": "<strong>The atom:</strong> with “Table · Atom” you see the atom while it fills. In “Orbits” there is one ring per level and the colour of each electron tells its subshell (s, p, d, f), as on the ladder; only the outer edge is to scale (atomic radius, in picometres). The atom shrinks along a period and jumps when a new level begins. In “Cloud” you see the whole atom, nearly spherical: orbitals have a shape; the atom does not. With “Realistic · Model · Both” and the level and subshell chips you choose what is drawn: the outer part hides the inner part (shielding). Leave a single subshell on, or tap it on the ladder, to see its orbitals.",
     "arrastra para girar": "drag to rotate",
     "{s}: {e} electrones. Mostrar u ocultar": "{s}: {e} electrons. Show or hide",
+    "ver orbitales ▸": "see orbitals ▸",
+    "todos": "all",
+    "Orbitales del subnivel": "Orbitals of the subshell",
 };

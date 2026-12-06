@@ -59,7 +59,7 @@ function dibujarVisor() {
         if (orb || entero) cotaRadio(G, M);
         if (orb) notaVisor(G, i18n.t('modelo de capas · el borde, a escala'));
         else {
-            if (!m) T(G.col - 30, G.y + G.h - 30, i18n.t('arrastra para girar'), { fs: 15, w: 600, c: '#a9c6de', a: 'end', sys: true });
+            if (!m && !(subUnico() && orbOcupados(subUnico()) > 1)) T(G.col - 30, G.y + G.h - 30, i18n.t('arrastra para girar'), { fs: 15, w: 600, c: '#a9c6de', a: 'end', sys: true });
             const u = subUnico();
             if (u) {            // qué orbitales del subnivel se ven
                 const k = orbOcupados(u), l = ORBITALES[u[1]], cu = S.visCual;
@@ -249,7 +249,7 @@ function colocarVisor() {
     const at = vistaAtomo(), m = LAY.movil, T_ = LAY.T, llenar = S.modo === 'llenar', G = geomVisor();
     const d = $('vis-derecha'), vm = $('vis-modo'), nv = $('niveles'), ba = $('vis-aislar'), bz = $('vis-ampliar'), mt = $('mini-tabla');
     d.hidden = !llenar || (m && !!S.tablaZoom);
-    [vm, nv, ba, bz, mt].forEach(e => { e.hidden = !at; });
+    [vm, nv, ba, bz, mt, $('vis-orbs')].forEach(e => { e.hidden = !at; });
     $('rejilla').hidden = at;
     colocarSobreLienzo(d, at ? { x: T_.x + (m ? 8 : 18), y: T_.y + 10, w: m ? 150 : 176 } : { x: T_.x + (m ? 150 : 178), y: T_.y + (m ? 12 : 8), w: m ? 150 : 176 }, CV_W, CV_H);
     visorUI = '';
@@ -292,9 +292,24 @@ function actualizarVisorUI() {
     });
     document.querySelectorAll('.fila-nivel').forEach(f => { f.hidden = m && !oc.some(sb => nDe(sb) === +f.dataset.nivel); });
     const ba = $('vis-aislar'), bz = $('vis-ampliar');
-    ba.textContent = i18n.t('otro orbital ▸');
+    ba.textContent = i18n.t('ver orbitales ▸');
     if (at) {
-        ba.hidden = !(nube && u && orbOcupados(u) > 1);
+        // un solo subnivel: en pantalla grande, sus orbitales para elegir; en el móvil, un botón que los recorre
+        const varios = nube && u && orbOcupados(u) > 1, vo = $('vis-orbs');
+        ba.hidden = !(varios && m);
+        vo.hidden = !(varios && !m);
+        if (varios && !m) {
+            const G = geomVisor(), kk = orbOcupados(u), l = ORBITALES[u[1]], filas = u[1] === 'f' && kk > 4 ? 2 : 1;
+            vo.innerHTML = '';
+            [-1, ...Array.from({ length: kk }, (_, i) => i)].forEach(i => {
+                const b = document.createElement('button'); b.type = 'button'; b.className = 'chip-orb'; b.setAttribute('role', 'radio');
+                b.textContent = i < 0 ? i18n.t('todos') : l[i][0]; b.setAttribute('aria-checked', String(S.visCual === i));
+                b.style.setProperty('--niv', BL[u[1]]);
+                b.addEventListener('click', () => { S.visCual = i; visorUI = ''; actualizarVisorUI(); });
+                vo.appendChild(b);
+            });
+            colocarSobreLienzo(vo, { x: G.x + 24, y: G.y + G.h - (filas === 2 ? 98 : 56), w: G.col - G.x - 16 - 48 }, CV_W, CV_H);
+        }
         bz.hidden = nube;
         bz.textContent = m ? (S.ampliado ? '1:1' : '⤢') : (S.ampliado ? i18n.t('volver a la escala fija') : i18n.t('⤢ ampliar el átomo'));
         bz.setAttribute('aria-label', S.ampliado ? i18n.t('volver a la escala fija') : i18n.t('⤢ ampliar el átomo'));

@@ -397,4 +397,7 @@ window.I18N_EU = {
     "ayuda-11": "<strong>Atomoa:</strong> «Taula · Atomoa» aukerarekin atomoa ikusten da betetzen den bitartean. «Orbitak» moduan eraztun bat dago maila bakoitzeko, eta elektroi bakoitzaren koloreak haren azpimaila adierazten du (s, p, d, f), eskaileran bezala; kanpoko ertza bakarrik dago eskalan (erradio atomikoa, pikometrotan). Atomoa txikitu egiten da periodoan zehar, eta jauzi bat egiten du maila berria hastean. «Hodeia» moduan atomo osoa ikusten da, ia esferikoa: orbitalek forma dute; atomoak ez. «Errealista · Eredua · Biak» aukerarekin eta maila eta azpimailen laukiekin zer marrazten den aukeratzen duzu: kanpokoak barrukoa estaltzen du (pantailatzea). Utzi azpimaila bakarra piztuta, edo ukitu eskaileran, haren orbitalak ikusteko.",
     "arrastra para girar": "arrastatu biratzeko",
     "{s}: {e} electrones. Mostrar u ocultar": "{s}: {e} elektroi. Erakutsi edo ezkutatu",
+    "ver orbitales ▸": "ikusi orbitalak ▸",
+    "todos": "denak",
+    "Orbitales del subnivel": "Azpimailaren orbitalak",
 };
