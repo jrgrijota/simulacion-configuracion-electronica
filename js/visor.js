@@ -149,6 +149,18 @@ function dibujarOrbitas(G, M, capas) {
 const RGB_NIV = NIV.map(h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)));
 let LIENZO_VIS = null;
 const CHISPAS = { firma: '', l: [] };
+// Un punto nuevo, sorteado en ese momento con la probabilidad |ψ|² del orbital (no sale de ninguna lista previa):
+// la dirección, por aceptación-rechazo con la parte angular; la distancia, con la parte radial.
+function sorteoOrbital(sb, i) {
+    const tipo = sb[1], fn = ORBITALES[tipo][i][1], mx = nube3D(sb, i, 700).mx, rad = radiosDe(nDe(sb), L_DE[tipo]);
+    for (let it = 0; it < 200; it++) {
+        const z = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, h = Math.sqrt(1 - z * z), x = h * Math.cos(a), y = h * Math.sin(a), w = fn(x, y, z) / mx;
+        if (Math.random() > w * w) continue;
+        const r = Math.max(0, rad(Math.random()) + (Math.random() - 0.5) / 1600);
+        return [x * r, y * r, z * r];
+    }
+    return [0, 0, 0];
+}
 function dibujarNubeAtomo(G, M, c, capas) {
     const ctx = cx2(), mo = S.mod, tm = millis() / 1000, VIDA = 2.6, ver = mo.ver || 'real', u = subUnico();
     const cy_ = Math.cos(mo.yaw), sy_ = Math.sin(mo.yaw), cp = Math.cos(mo.pitch), sp = Math.sin(mo.pitch);
@@ -170,11 +182,10 @@ function dibujarNubeAtomo(G, M, c, capas) {
             CHISPAS.firma = firma; CHISPAS.l = [];
             lista.forEach(([sb], o) => { const k = Math.max(24, Math.round(total * peso(sb) / suma)); for (let q = 0; q < k; q++) CHISPAS.l.push({ o, t0: -1e9, vida: 1, x: 0, y: 0, z: 0, ini: true }); });
         }
-        const pozos = lista.map(([sb, i]) => nube3D(sb, i, 1500));
         CHISPAS.l.forEach(ch => {
             if (tm - ch.t0 > ch.vida) {
-                const pz = pozos[ch.o], p = pz[Math.floor(Math.random() * pz.length)], jit = 0.05;
-                ch.x = p[0] + (Math.random() - 0.5) * jit; ch.y = p[1] + (Math.random() - 0.5) * jit; ch.z = p[2] + (Math.random() - 0.5) * jit;
+                const p = sorteoOrbital(lista[ch.o][0], lista[ch.o][1]);
+                ch.x = p[0]; ch.y = p[1]; ch.z = p[2];
                 ch.vida = 2.6 + Math.random() * 2.2;
                 ch.t0 = ch.ini || MOV_REDUCIDO ? tm - Math.random() * ch.vida : tm; ch.ini = false;      // al empezar, repartidos en el tiempo
                 if (MOV_REDUCIDO) ch.vida = 1e9;
