@@ -8,16 +8,16 @@
     <meta name="description" content="Los electrones suben por una escalera de energía y la tabla periódica se llena a la vez. Paso a paso con las reglas de menor energía, Hund y Pauli, iones, excepciones y diagrama de Moeller.">
     <link rel="canonical" id="canonical" href="https://simulaciencia.es/simulaciones/configuracion-electronica/">
     <script>(function(){var d={"en":"en/simulations/","ca":"ca/simulacions/","eu":"eu/simulazioak/","gl":"gl/simulacions/"}[new URLSearchParams(location.search).get('lang')];if(d)document.getElementById('canonical').href='https://simulaciencia.es/'+d+'configuracion-electronica/';})();</script>
-    <script src="js/i18n-en.js?v=9"></script>
-    <script src="js/i18n-ca.js?v=9"></script>
-    <script src="js/i18n-eu.js?v=9"></script>
-    <script src="js/i18n-gl.js?v=9"></script>
+    <script src="js/i18n-en.js?v=10"></script>
+    <script src="js/i18n-ca.js?v=10"></script>
+    <script src="js/i18n-eu.js?v=10"></script>
+    <script src="js/i18n-gl.js?v=10"></script>
     <script src="js/i18n.js"></script>
     <script src="js/vendor/p5.min.js"></script>
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/estilo-juego.css">
     <link rel="stylesheet" href="css/escena-comun.css">
-    <link rel="stylesheet" href="css/escena.css?v=9">
+    <link rel="stylesheet" href="css/escena.css?v=10">
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <script src="js/estadisticas.js" data-sim="sim-configuracion-electronica"></script>
     <!-- Sello simulaciencia.es: en escritorio, js/escena.js lo gira en vertical a la derecha de la escena; en móvil queda abajo -->
@@ -136,7 +136,7 @@
                     <button type="button" class="carril-btn" data-visor="nube" role="radio" aria-checked="false">Nube</button>
                 </div>
                 <div id="niveles" class="niveles" role="group" aria-label="Niveles que se ven" hidden></div>
-                <button type="button" id="vis-aislar" class="boton-zoom boton-visor" hidden>solo el último subnivel</button>
+                <button type="button" id="vis-aislar" class="boton-zoom boton-visor" hidden>otro orbital ▸</button>
                 <button type="button" id="vis-ampliar" class="boton-zoom boton-visor" hidden>⤢ ampliar el átomo</button>
                 <button type="button" id="mini-tabla" class="mini-tabla" aria-label="Volver a la tabla periódica" title="Volver a la tabla periódica" hidden></button>
                 <!-- Modelo 3D del orbital: se gira arrastrando o con las flechas, y se agranda -->
@@ -174,7 +174,7 @@
             <li data-i18n="ayuda-6"><strong>Colores de la tabla:</strong> son los bloques s, p, d y f, no el color de los elementos. El helio es del bloque s aunque esté en el grupo 18.</li>
             <li data-i18n="ayuda-7"><strong>Por capas</strong> (2 · 8 · 8 · 1) solo vale hasta el calcio: desde el escandio la capa 3 sigue llenándose hasta 18.</li>
             <li data-i18n="ayuda-8"><strong>El diagrama de Moeller</strong> es un atajo para recordar el mismo orden de la escalera: se marca a la vez.</li>
-            <li data-i18n="ayuda-11"><strong>El átomo:</strong> con «Tabla · Átomo» se ve el átomo mientras se llena. En «Órbitas» hay un anillo por nivel y el color de cada electrón dice su subnivel (s, p, d, f), como en la escalera; solo el borde exterior está a escala (radio atómico, en picómetros). El átomo se encoge a lo largo de un periodo y da un salto al estrenar nivel. En «Nube» se ve el átomo entero, casi esférico: los orbitales tienen forma; el átomo, no. Toca un subnivel de la escalera para ver sus orbitales.</li>
+            <li data-i18n="ayuda-11"><strong>El átomo:</strong> con «Tabla · Átomo» se ve el átomo mientras se llena. En «Órbitas» hay un anillo por nivel y el color de cada electrón dice su subnivel (s, p, d, f), como en la escalera; solo el borde exterior está a escala (radio atómico, en picómetros). El átomo se encoge a lo largo de un periodo y da un salto al estrenar nivel. En «Nube» se ve el átomo entero, casi esférico: los orbitales tienen forma; el átomo, no. Con «Realista · Modelo · Ambos» y las casillas de nivel y subnivel eliges qué se dibuja: lo de fuera tapa lo de dentro (apantallamiento). Deja un solo subnivel, o tócalo en la escalera, para ver sus orbitales.</li>
             <li data-i18n="ayuda-10"><strong>El orbital en 3D:</strong> en «Realista», cada destello es un sitio donde puede aparecer el electrón: aparece más donde es más probable. En «Modelo», la superficie encierra la zona donde está el 90 % de las veces, como se dibuja en los libros. En «Ambos» se ve que coinciden.</li>
             <li data-i18n="ayuda-9"><strong>Excepciones:</strong> la escena muestra la configuración que da el diagrama de Moeller, que es la que sitúa cada elemento en la tabla. En el cromo, el cobre y otros 18 elementos el átomo real es distinto: se indica en pequeño debajo (datos del NIST). De Z = 104 en adelante, las configuraciones son previstas.</li>
         </ul>
@@ -211,9 +211,9 @@
     <script src="js/parametros.js"></script>
     <script src="js/retos-comun.js"></script>
     <script src="js/retos.js?v=6"></script>
-    <script src="js/datos.js?v=9"></script>
-    <script src="js/dibujo.js?v=9"></script>
-    <script src="js/escena.js?v=9"></script>
-    <script src="js/visor.js?v=9"></script>
+    <script src="js/datos.js?v=10"></script>
+    <script src="js/dibujo.js?v=10"></script>
+    <script src="js/escena.js?v=10"></script>
+    <script src="js/visor.js?v=10"></script>
 </body>
 </html>
