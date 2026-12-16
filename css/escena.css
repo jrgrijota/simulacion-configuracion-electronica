@@ -104,8 +104,8 @@ body:not(.theme-contrast):not(.theme-marca) .barra-sup .theme-panel { top: 50px;
 }
 
 /* ── Modelo 3D del orbital ── */
-.mod-zona { position: absolute; border-radius: 50%; cursor: grab; touch-action: none; }
-.mod-zona:active { cursor: grabbing; }
+.mod-zona { position: absolute; border-radius: 50%; cursor: pointer; touch-action: none; }
+.mod-zona:active { cursor: pointer; }
 .mod-zona:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 .mod-velo { position: absolute; inset: 0; border: 0; padding: 0; background: transparent; cursor: default; }
 .mod-velo[hidden] { display: none; }
