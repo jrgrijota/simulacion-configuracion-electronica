@@ -1,5 +1,9 @@
 // Traducciones al inglés (se usan con ?lang=en). Ver js/i18n.js.
 window.I18N_EN = {
+  // Pestañas del móvil girado
+  "Escalera": "Ladder",
+  "Explicación": "Explanation",
+  "Qué se ve": "What you see",
     "Ocultar": "Hide",
     "Retos": "Challenges",
     "conseguido": "done",

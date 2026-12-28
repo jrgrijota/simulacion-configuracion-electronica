@@ -1,6 +1,10 @@
 // Tradução da interface para o português do Brasil (usa-se com ?lang=pt). Veja js/i18n.js.
 // Para acrescentar textos, edite este arquivo diretamente: a chave é o texto em espanhol.
 window.I18N_PT = {
+  // Pestañas del móvil girado
+  "Escalera": "Escada",
+  "Explicación": "Explicação",
+  "Qué se ve": "O que se vê",
   "Ocultar": "Ocultar",
   "Retos": "Desafios",
   "conseguido": "conquistado",

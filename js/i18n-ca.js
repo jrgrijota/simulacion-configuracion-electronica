@@ -1,5 +1,9 @@
 // Traducciones al catalán (se usan con ?lang=ca). Ver js/i18n.js.
 window.I18N_CA = {
+  // Pestañas del móvil girado
+  "Escalera": "Escala",
+  "Explicación": "Explicació",
+  "Qué se ve": "Què es veu",
     "Ocultar": "Amagar",
     "Retos": "Reptes",
     "conseguido": "aconseguit",
