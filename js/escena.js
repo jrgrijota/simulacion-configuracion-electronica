@@ -1152,3 +1152,12 @@ function colocarSello() {
         ['left', 'top', 'right', 'bottom', 'transform'].forEach(k => { a.style[k] = ''; });
     }
 }
+
+// ── Móvil girado (escena-comun v1.6) ─────────────────────────────
+// Lo principal, entero y grande; lo demás, en pestañas (rectángulos en unidades del lienzo de escritorio)
+window.LETRA_APAISADO = true;
+window.VISTAS_APAISADO = [
+    { nombre: 'Escalera', x: 0, y: 0, w: 428, h: 680 },
+    { nombre: 'Tabla', x: 428, y: 0, w: 902, h: 428 },
+    { nombre: 'Explicación', x: 428, y: 424, w: 902, h: 256 },
+];
